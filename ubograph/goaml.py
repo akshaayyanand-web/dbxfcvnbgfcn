@@ -101,6 +101,21 @@ def build_xml(report: dict, reason: str = "", reason_code: Optional[str] = None,
         f_el.set("severity", finding.get("severity", ""))
         _sub(f_el, "title", finding.get("title"))
         _sub(f_el, "detail", finding.get("detail"))
+        if finding.get("source_url"):
+            _sub(f_el, "source_url", finding["source_url"])
+
+    # Only findings a human reviewer confirmed, with the page each came from.
+    research = report.get("research")
+    if research and research.get("confirmed"):
+        research_el = _sub(root, "confirmed_research_findings")
+        research_el.set("job_id", str(research.get("job_id")))
+        for item in research["confirmed"]:
+            item_el = _sub(research_el, "finding")
+            item_el.set("kind", item.get("kind") or "")
+            _sub(item_el, "title", item.get("title"))
+            _sub(item_el, "detail", item.get("detail"))
+            _sub(item_el, "source_url", item.get("url"))
+            _sub(item_el, "confirmed_by", (item.get("review") or {}).get("reviewer") or "")
 
     _sub(root, "narrative", " ".join(report.get("narrative", [])))
 

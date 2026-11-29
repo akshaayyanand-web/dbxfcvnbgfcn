@@ -11,7 +11,7 @@ from sources import demo as demo_source
 from sources import opensanctions
 from reference import country_label, jurisdiction_label
 from schema import COMPANY, DIRECTS, OWNS, PERSON, POSSIBLY_SAME_AS, SHAREHOLDER_OF
-from tz import format_dubai
+from tz import format_dubai, format_dubai_from_epoch
 
 CONTROL_TYPES = {OWNS, SHAREHOLDER_OF, DIRECTS}
 
@@ -128,6 +128,7 @@ def build_report(payload: dict, node_id: str) -> dict:
             "detail": f["detail"],
             "kind": f.get("kind"),
             "marking": f.get("marking"),
+            "source_url": f.get("source_url"),
         }
         for f in payload.get("findings", [])
         if node_id in (f.get("nodes") or [])
@@ -193,7 +194,20 @@ def build_report(payload: dict, node_id: str) -> dict:
         "sources_used": payload.get("sources_used") or [],
         "disclaimer": DISCLAIMER,
         "end_date_note": END_DATE_NOTE,
+        "research": _research_for(payload, node_id),
     }
+
+
+def _research_for(payload: dict, node_id: str) -> Optional[dict]:
+    """Claude research about this entity, if this entity is its subject:
+    every item with its review state, plus which ones a human confirmed."""
+    research = payload.get("research")
+    if not research or research.get("subject_id") != node_id:
+        return None
+    items = research.get("items") or []
+    decided = lambda d: [i for i in items if (i.get("review") or {}).get("decision") == d]  # noqa: E731
+    return {**research, "confirmed": decided("confirmed"), "dismissed": decided("dismissed"),
+            "pending": [i for i in items if not i.get("review")]}
 
 
 # Every rating below "Critical" already exists as a graph.py risk_band (green/
@@ -309,15 +323,45 @@ def _draft_sar_narrative(report: dict, rating: str) -> Optional[str]:
     flags = ", ".join(subject.get("flags") or []) or "the flags identified"
     titles = ", ".join(f["title"] for f in (report.get("findings") or [])) or "the findings above"
     sources = ", ".join(report.get("sources_used") or []) or "the configured sources"
+    confirmed = (report.get("research") or {}).get("confirmed") or []
+    research_part = ""
+    if confirmed:
+        research_part = "\n\nHuman-confirmed findings from Claude research:\n" + "\n".join(
+            f"- {item['title']}: {item.get('detail') or ''} Source: {item.get('url')}" for item in confirmed)
     return (
-        "DRAFT — not filed. For compliance officer review only.\n\n"
+        "UNFILED DRAFT — NEEDS HUMAN APPROVAL. For compliance officer review only.\n\n"
         f"Subject: {name}. Basis for escalation: {flags} ({titles}), identified through "
         f"automated screening against {sources}. This draft narrative is a starting point "
         "for the officer's own investigation — it must be verified, edited and formally "
         "filed by a human compliance officer through the relevant regulator's own system "
         "(e.g. goAML/FinCEN). It is not itself a filing, and nothing has been frozen, "
-        "blocked or reported."
+        "blocked or reported." + research_part
     )
+
+
+def _research_audit(research: dict) -> List[dict]:
+    """The research job's own trail: identity reasoning, every query run,
+    every page opened, and every human decision with who made it and when."""
+    steps = []
+    resolution = research.get("subject_resolution") or {}
+    namesakes = "; ".join(f"{n['name']} ({n['reason']})" for n in resolution.get("namesakes_excluded") or [])
+    steps.append({"step": "Claude research: identity",
+                  "detail": f"{resolution.get('matched_identity') or 'No match'}, confidence "
+                            f"{resolution.get('confidence')}. Namesakes excluded: {namesakes or 'none'}."})
+    steps.append({"step": f"Claude research: {len(research.get('research_log') or [])} queries run",
+                  "detail": "; ".join(str(q.get('query') if isinstance(q, dict) else q)
+                                      for q in research.get("research_log") or [])})
+    steps.append({"step": f"Claude research: {len(research.get('sources') or [])} sources opened",
+                  "detail": "; ".join(s.get("url", "") for s in research.get("sources") or [])})
+    for item in research.get("items") or []:
+        review = item.get("review")
+        if review:
+            when = format_dubai_from_epoch(review["decided_at"])
+            steps.append({"step": f"Human review: {item['title']}",
+                          "detail": f"{review['decision']} by {review.get('reviewer') or 'unnamed reviewer'} at {when}"})
+    if research.get("limitations"):
+        steps.append({"step": "Claude research: limitations", "detail": "; ".join(research["limitations"])})
+    return steps
 
 
 def aca_briefing(report: dict, analyst_comments: Optional[str] = None) -> dict:
@@ -342,6 +386,9 @@ def aca_briefing(report: dict, analyst_comments: Optional[str] = None) -> dict:
         {"step": f"Finding: {f['title']}", "detail": f["detail"]}
         for f in (report.get("findings") or [])
     ]
+    research = report.get("research")
+    if research:
+        audit_trail += _research_audit(research)
     audit_trail.append({
         "step": "Recommended action",
         "detail": "; ".join(assessment["recommended_actions"]),
@@ -356,6 +403,7 @@ def aca_briefing(report: dict, analyst_comments: Optional[str] = None) -> dict:
         "draft_sar": _draft_sar_narrative(report, rating),
         "audit_trail": audit_trail,
         "generated_at": assessment["generated_at"],
+        "research": research,
     }
 
 

@@ -574,6 +574,51 @@ def _executive_summary(report: dict, assessment: dict, styles) -> List:
     return flow
 
 
+def _link(url) -> str:
+    safe = _clean(url).replace('"', "%22")
+    return f'<link href="{safe}" color="#3a47ee">{safe}</link>'
+
+
+def research_flow(report: dict, styles) -> List:
+    """Claude research in a document: only what a human confirmed, the pages
+    it was drawn from, and the rules it was produced under. Pending and
+    dismissed items are counted, never presented as findings."""
+    research = report.get("research")
+    if not research:
+        return []
+    flow = [Paragraph("Claude research: human-confirmed findings", styles["h2"])]
+    resolution = research.get("subject_resolution") or {}
+    flow.append(Paragraph(
+        f"<b>Identity:</b> {_clean(resolution.get('matched_identity') or 'no match')} "
+        f"(confidence {_clean(resolution.get('confidence'))})", styles["body"]))
+    if research.get("summary"):
+        flow.append(Paragraph(_clean(research["summary"]), styles["body"]))
+    confirmed = research.get("confirmed") or []
+    if confirmed:
+        for item in confirmed:
+            reviewer = (item.get("review") or {}).get("reviewer") or "a reviewer"
+            flow.append(Paragraph(
+                f"• <b>{_clean(item['title'])}</b>: {_clean(item.get('detail'))} "
+                f"Confirmed by {_clean(reviewer)}. Source: {_link(item.get('url'))}", styles["body"]))
+    else:
+        flow.append(Paragraph("No research finding has been confirmed by a reviewer.", styles["body"]))
+    flow.append(Paragraph(
+        f"{len(research.get('pending') or [])} finding(s) pending review and "
+        f"{len(research.get('dismissed') or [])} dismissed are not included above.", styles["small"]))
+    if research.get("sources"):
+        flow.append(Paragraph("<b>Sources opened during research</b>", styles["body"]))
+        for src in research["sources"]:
+            flow.append(Paragraph(f"{_clean(src.get('title'))}: {_link(src.get('url'))} "
+                                  f"(accessed {_clean(src.get('accessed_at'))})", styles["small"]))
+    if research.get("limitations"):
+        flow.append(Paragraph("<b>Limitations</b>", styles["body"]))
+        for item in research["limitations"]:
+            flow.append(Paragraph(f"• {_clean(item)}", styles["small"]))
+    flow.append(Paragraph("<b>Research rules:</b> " + " ".join(_clean(r) for r in research.get("rules") or []),
+                          styles["small"]))
+    return flow
+
+
 def render(report: dict, risk_rating: dict = None, analyst_comments: Optional[str] = None) -> bytes:
     styles = _styles()
     subject = report["subject"]
@@ -618,6 +663,8 @@ def render(report: dict, risk_rating: dict = None, analyst_comments: Optional[st
     if report.get("findings"):
         flow.append(Paragraph("Findings", styles["h2"]))
         flow += _findings_block(report["findings"], styles)
+
+    flow += research_flow(report, styles)
 
     # Automatic — derived from this entity's own screening result, on every
     # report, not only when a manual client risk-rating workbook was filled
@@ -787,7 +834,10 @@ def render_mou_draft(report: dict, role: str = "purchaser") -> bytes:
     """A resale MOU draft with the searched entity pre-filled as buyer or
     seller — everything else (price, property, dates) is left blank for the
     lawyer to complete. Modeled loosely on a standard UAE resale MOU; it is a
-    starting draft, not a substitute for the firm's own reviewed template."""
+    starting draft, not a substitute for the firm's own reviewed template.
+
+    Deliberately carries no screening or research findings: an MOU goes to
+    the counterparty, and disclosing suspicion to them risks tipping off."""
     styles = _styles()
     subject = report["subject"]
     buffer = io.BytesIO()

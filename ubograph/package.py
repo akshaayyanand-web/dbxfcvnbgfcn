@@ -56,7 +56,29 @@ def _evidence_and_sources_txt(report: dict) -> str:
                 lines.append(f"  Rationale: {review['rationale']}")
         lines.append("")
 
-    if not subject.get("source_urls") and not manual:
+    research = report.get("research")
+    if research:
+        lines.append(f"Claude research (job #{research.get('job_id')}):")
+        confirmed = research.get("confirmed") or []
+        lines.append("  Human-confirmed findings:" if confirmed else "  No finding confirmed by a reviewer.")
+        for item in confirmed:
+            reviewer = (item.get("review") or {}).get("reviewer") or "a reviewer"
+            lines.append(f"    - {item['title']} (confirmed by {reviewer}): {item.get('url')}")
+        lines.append(f"  Not included: {len(research.get('pending') or [])} pending review, "
+                     f"{len(research.get('dismissed') or [])} dismissed.")
+        if research.get("sources"):
+            lines.append("  Pages opened during research:")
+            lines += [f"    - {s.get('title')}: {s.get('url')} (accessed {s.get('accessed_at')})"
+                      for s in research["sources"]]
+        if research.get("research_log"):
+            lines.append("  Queries run:")
+            lines += [f"    - {q.get('query') if isinstance(q, dict) else q}" for q in research["research_log"]]
+        if research.get("limitations"):
+            lines.append("  Limitations:")
+            lines += [f"    - {item}" for item in research["limitations"]]
+        lines.append("")
+
+    if not subject.get("source_urls") and not manual and not research:
         lines.append("No individually attributable source URLs on record for this subject.")
     return "\n".join(lines)
 

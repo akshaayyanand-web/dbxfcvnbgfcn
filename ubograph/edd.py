@@ -55,6 +55,26 @@ def build_checklist(report: dict) -> list:
             "basis": "No such flag recorded in the sources searched.",
         })
 
+    # Report findings are already this entity's; only human-confirmed research
+    # ever becomes an adverse_media finding (research.py).
+    media_hits = [f["title"] for f in findings if f.get("kind") == "adverse_media"]
+    research = report.get("research")
+    if media_hits:
+        media_basis = ("; ".join(media_hits) + ". Confirmed by a reviewer from Claude research; "
+                       "sources are listed in the screening report.")
+    elif research:
+        media_basis = (f"Claude research job #{research.get('job_id')}: none confirmed "
+                       f"({len(research.get('pending') or [])} pending review, "
+                       f"{len(research.get('dismissed') or [])} dismissed).")
+    else:
+        media_basis = ("Not researched yet. Run \"Deep research by Claude\" or the structured "
+                       "keyword search and record the outcome.")
+    rows.append({
+        "question": "Has credible adverse media about the subject been confirmed?",
+        "answer": "Yes" if media_hits else ("No" if research else "Not checked"),
+        "basis": media_basis,
+    })
+
     juris_hits = _finding_titles(findings, JURISDICTION_KINDS, node_id) or \
         [f["title"] for f in findings if f.get("kind") in JURISDICTION_KINDS]
     rows.append({
