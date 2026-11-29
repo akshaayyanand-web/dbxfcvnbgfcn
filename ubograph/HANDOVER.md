@@ -5,14 +5,13 @@ cloud Claude Code session to a local Windows machine. README.md has the full
 product and API reference; this file covers where things are, how to run them,
 and what's unfinished.
 
-## Act on this first
+## The live site is public on purpose
 
-The live Render site is **public with no password and running on real API
-keys.** `APP_PASSWORD` was cleared on 17 November, and `/api/status` on
-sanctions-plus.onrender.com reports OpenSanctions and OpenCorporates both live.
-Anyone who finds the URL can run searches on your quota. Set `APP_PASSWORD`
-again in Render → sanctions-plus → Environment unless the site is meant to be
-open (username defaults to `sanctionsplus`).
+The Render site has no password (`APP_PASSWORD` cleared on 17 November) and
+runs on real OpenSanctions/OpenCorporates keys, so anyone with the URL can
+search on your quota. That's deliberate for now. To lock it, set
+`APP_PASSWORD` in Render → sanctions-plus → Environment (username defaults to
+`sanctionsplus`).
 
 ## Where the code is
 
@@ -73,7 +72,20 @@ cd C:\Users\DELL\Desktop
 git clone https://github.com/akshaayyanand-web/dbxfcvnbgfcn.git sanctions-plus
 cd sanctions-plus
 git checkout claude/gnn-shell-company-detection-hukucy
-cd ubograph
+```
+
+After that, double-click **`Start Sanctions+.cmd`** in the `sanctions-plus`
+folder. It creates the virtual environment (Python 3.12 if installed, else the
+default `py`), installs requirements, creates `ubograph\.env` from the example
+if missing, starts the server and opens the browser. Close its window to stop
+the app. Windows Firewall may ask about Python on first run; "Private
+networks" is enough. The launcher was written in the cloud session and has
+not been run on Windows yet.
+
+The same steps by hand:
+
+```powershell
+cd C:\Users\DELL\Desktop\sanctions-plus\ubograph
 py -3.12 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 Copy-Item .env.example .env      # then paste keys in, or leave blank for demo mode
@@ -120,7 +132,7 @@ same locally. The satellite view and adverse-media links need internet access.
 
 ## Unfinished and next
 
-- **Claude research worker:** specified in chat (job queue, `/api/worker/*`, `worker.py`, a CLAUDE.md research playbook, an adverse-media detector, human Confirm/Dismiss review). Not started. If it ever serves other users or runs unattended as a product backend, move it to the Anthropic API instead of a Claude subscription session.
+- **Claude research worker:** full spec in [RESEARCH_WORKER_SPEC.md](RESEARCH_WORKER_SPEC.md) (job queue, `/api/worker/*`, `worker.py`, a CLAUDE.md research playbook, an adverse-media detector, human Confirm/Dismiss review). Not started; build it on the laptop, since it mirrors the Reelwright worker there. If it ever serves other users or runs unattended as a product backend, move it to the Anthropic API instead of a Claude subscription session.
 - **Visual redesign:** a design brief (greeting header, full-width upload, animated generating state, risk ring, person photo or company map card) was written but not implemented.
 - **Offered, not built:** a photo-to-preset reveal for demos and a source-of-funds verification checklist.
 - **Rules that must carry over:** no real person in `sources/demo.py`; never attach a sanctions, crime or adverse finding to a real person's name in demo content (Rishi Sunak's preset shows PEP status only); canned demo text must never assert a score or band that the live calculation might contradict; SAR/STR drafts are always marked unfiled and need human approval.
