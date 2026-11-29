@@ -13,6 +13,9 @@ a per-entity **written report** you can download as a PDF.
 
 ## Run it
 
+Picking the project up fresh, or on Windows? Start with [HANDOVER.md](HANDOVER.md):
+PowerShell setup, what lives outside git, and what's unfinished.
+
 ```bash
 cd ubograph
 ./setup.sh                       # virtualenv + dependencies + a .env to fill in
