@@ -16,6 +16,19 @@ a per-entity **written report** you can download as a PDF.
 Picking the project up fresh, or on Windows? Start with [HANDOVER.md](HANDOVER.md):
 PowerShell setup, what lives outside git, and what's unfinished.
 
+### Daily use with the Claude researcher
+
+1. Start the site: double-click `Start Sanctions+.cmd` (or `python server.py`).
+2. Open Claude Code in the `sanctions-plus` folder.
+3. Say **start the screener**. Claude follows [CLAUDE.md](../CLAUDE.md): it waits for
+   research jobs, researches each one on the open web, and sends back a cited result.
+4. In the app, pick **Deep research by Claude** (standard or enhanced) before you
+   press Screen, or click the button of that name in a report's adverse-media
+   section. The header shows "Claude researcher online" while the session is polling.
+5. When the result arrives, review each finding in the report's briefing:
+   **Confirm** or **Dismiss**. Only confirmed findings change the score and appear
+   in documents. See [Claude research worker](#claude-research-worker) below.
+
 ```bash
 cd ubograph
 ./setup.sh                       # virtualenv + dependencies + a .env to fill in
@@ -165,6 +178,7 @@ apart stay two people.
 | `deep_layering` | An ownership chain ≥ 3 tiers above the target | medium |
 | `high_risk_jurisdiction` | Registration in a limited-disclosure jurisdiction | low |
 | `fatf_jurisdiction` | Registration under a live FATF or UN sanctions-regime listing | high / medium |
+| `adverse_media` | Human-confirmed adverse media from Claude research (see below) | high / medium / low |
 
 Each finding is a lead, not a conclusion — the wording in the UI says so. Company
 formation agents legitimately host hundreds of clients at one address and act as
@@ -295,6 +309,12 @@ downstream knows which API a record came from.
 | `POST /api/watchlist` · `GET /api/watchlist` · `DELETE /api/watchlist/<id>` | Add / list / remove a name from ongoing-monitoring |
 | `POST /api/watchlist/<id>/check` · `POST /api/watchlist/check_all` | Re-screen one watched name, or all of them — point an external cron at `check_all` for real automatic monitoring |
 | `GET /api/activity` | Recent activity log (searches, report views, exports, case/watchlist changes) |
+| `POST /api/research` · `GET /api/research` · `GET /api/research/<id>` | Queue a Claude research job (JSON, or multipart with an optional document), list jobs, poll one |
+| `POST /api/research/<id>/review` | `{item_key, decision: confirmed\|dismissed, reviewer}`, one logged decision per click |
+| `GET /api/research/<id>/payload` | The job's search re-run with the research merged in, same shape as `/api/search` |
+| `POST /api/research/<id>/retry` · `GET /api/research/status` | Retry a failed job; researcher online/offline and queue counts |
+| `GET\|POST /api/research/settings` · `GET /api/research/token` · `POST /api/research/token/regenerate` | Connectors page settings and the worker token (token only from the machine itself) |
+| `GET /api/worker/jobs` · `POST /api/worker/jobs/<id>/claim` · `GET /api/worker/jobs/<id>/input` · `POST /api/worker/jobs/<id>/complete` · `POST /api/worker/jobs/<id>/fail` | The worker's side, all requiring `X-Worker-Token` |
 | `POST /api/geocode` | `{address}` → coordinates, a satellite-image URL, and an OpenStreetMap link |
 
 The report endpoints take the result set the browser already holds, so opening a
@@ -385,6 +405,45 @@ Two more things sharpen the structured screening this sits alongside:
   Add a birth year, nationality or jurisdiction to the search — the
   single most effective way to push a true match's score up and a
   namesake's down.
+
+### Claude research worker
+
+Deep web research with no API key and no paid AI service: a Claude Code session
+on your own machine is the researcher. The app queues a job; the session claims
+it with `worker.py`, researches the subject (identity, sanctions lists, PEP,
+ownership, adverse media in several languages), and posts back one JSON result.
+[CLAUDE.md](../CLAUDE.md) is the playbook it follows, including the research
+protocol, the result schema and the rules.
+
+- **Queue and API.** Jobs live in the `research_jobs` table. The worker uses
+  `/api/worker/*` with an `X-Worker-Token` header matching `WORKER_TOKEN` in `.env`,
+  which the server creates on first local run. A job still queued after 24 hours
+  fails as "Researcher offline". Without a token (as on Render, unless one is set
+  in the dashboard) the worker routes return 503 and nothing else changes.
+- **Validation.** `research.validate_result` rejects a result that is missing a key,
+  quotes more than 25 words, uses an unknown legal status, or cites any URL that
+  isn't in its own list of pages opened.
+- **Merging.** Entities and relationships go through the same entity resolution
+  as every other source: a matching registration number merges, a same-name person
+  with a different birth year is only linked as a possible match. Research edges
+  keep their source URL.
+- **Human review gates the score.** Sanctions hits, PEP status, adverse media and
+  other findings arrive as pending. Only after a reviewer clicks Confirm do they set
+  flags or reach the eighth detector, **adverse media** (conviction for financial
+  crime, terrorism or sanctions evasion: High; other conviction, charge or
+  investigation: Medium; allegation or settlement: Low; acquittal: listed, never
+  scored). Every decision is logged with who made it and when. The score itself
+  still comes only from the deterministic detectors.
+- **Documents.** The PDF report, EDD checklist, goAML export and Download All ZIP
+  carry the confirmed findings and the sources opened. The MOU draft deliberately
+  carries none, because it goes to the counterparty and could tip them off.
+- **Connectors page.** Research depth, which source groups Claude may use,
+  languages, the maximum sources per job, how many years of news to search, the
+  worker token (viewable only on the machine running the app), and the queue with
+  a retry button for failed jobs.
+
+Test fixtures in `tests_fixtures/` are invented data on example.com, used to test
+the pipeline without real research.
 
 ### Satellite view
 

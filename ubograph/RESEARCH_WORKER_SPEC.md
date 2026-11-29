@@ -1,7 +1,9 @@
 # Spec: make Claude the research agent (no API keys, runs locally)
 
-Status: not started. Written in the cloud session on 29 November 2026 for the
-next session on the Windows laptop to build. Read HANDOVER.md first.
+Status: built on branch `claude/research-worker` (29 November 2026), tested end to
+end with invented fixtures. Still to do on the laptop: section 10's real research
+runs (three demo cases, one real public company, an ambiguous common name).
+See HANDOVER.md for what was built and where.
 
 ---
 

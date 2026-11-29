@@ -18,7 +18,8 @@ search on your quota. That's deliberate for now. To lock it, set
 | | |
 | --- | --- |
 | Repository | https://github.com/akshaayyanand-web/dbxfcvnbgfcn |
-| Branch with all Sanctions+ work | `claude/gnn-shell-company-detection-hukucy` |
+| Branch with all Sanctions+ work | `claude/gnn-shell-company-detection-hukucy` (what Render deploys) |
+| Claude research worker | `claude/research-worker`, branched from the above, not merged or deployed |
 | Pull request | #4, open, not merged |
 | Repo default branch | `claude/install-video-skill-mlmtsw` (holds only a `.claude` folder; there is no `main`) |
 | App folder | `ubograph/` (Render's `rootDir`) |
@@ -52,6 +53,7 @@ built-in synthetic network.
 | Documents | `pdf.py` (report and worksheet PDFs), `edd.py`, `goaml.py`, `package.py` (Download All ZIP), `reasons.py` |
 | Client risk worksheet | `risk_rating.py`, `frontend/data/client_risk_rubric.json` |
 | Document-upload intake | `intake.py` (labelled-line text parsing, .pdf/.txt only) |
+| Claude research worker | `research.py` (settings, result validation, merge), `worker.py` (CLI), `../CLAUDE.md` (playbook), routes under `/api/worker/*` and `/api/research/*` in `server.py`, tables in `db.py`, `detect_adverse_media` in `graph.py` |
 | Adverse-media keyword search | `keywords.py` |
 | Country risk, ISO lists | `reference.py`, `frontend/data/` |
 | Cases, watchlist, activity log | `db.py` (SQLite at `ubograph/data/sanctionsplus.db`, git-ignored) |
@@ -125,6 +127,7 @@ same locally. The satellite view and adverse-media links need internet access.
 ## Known issues
 
 - `test_dossier.py` calls `SystemExit` at import, so pytest can't collect it. Run it as a script.
+- `test_ubograph.py`'s `check()` only records failures, so pytest reports "passed" even when a check fails. Run it as a script (`python test_ubograph.py`), which exits non-zero on any failure.
 - The circular-ownership finding describes the same loop from a different starting company on different runs (set iteration follows the hash seed). Harmless, but a regenerated Falcon preset will diff.
 - Document intake reads `.pdf` and `.txt` only, with no OCR, and needs a labelled line such as `Buyer:` or `Counterparty:` (it falls back to the first capitalised line).
 - The goAML export is not validated against the goAML XSD.
@@ -132,7 +135,7 @@ same locally. The satellite view and adverse-media links need internet access.
 
 ## Unfinished and next
 
-- **Claude research worker:** full spec in [RESEARCH_WORKER_SPEC.md](RESEARCH_WORKER_SPEC.md) (job queue, `/api/worker/*`, `worker.py`, a CLAUDE.md research playbook, an adverse-media detector, human Confirm/Dismiss review). Not started; build it on the laptop, since it mirrors the Reelwright worker there. If it ever serves other users or runs unattended as a product backend, move it to the Anthropic API instead of a Claude subscription session.
+- **Claude research worker:** built on `claude/research-worker` from [RESEARCH_WORKER_SPEC.md](RESEARCH_WORKER_SPEC.md), without the Reelwright reference files (they were only on the laptop). Tested end to end with invented fixtures: browser queues a job, `worker.py` claims and completes it, findings are confirmed or dismissed, the score and documents follow. Still to do: the spec's real research runs, which need a Claude Code session with web access on the laptop. Deliberate departures from the spec: unconfirmed sanctions/PEP/adverse claims never reach the score; relationship provenance uses `origin` because `source` is the edge's from-entity; the MOU draft carries no findings (tipping-off risk). If the worker ever serves other users or runs unattended as a product backend, move it to the Anthropic API instead of a Claude subscription session.
 - **Visual redesign:** a design brief (greeting header, full-width upload, animated generating state, risk ring, person photo or company map card) was written but not implemented.
 - **Offered, not built:** a photo-to-preset reveal for demos and a source-of-funds verification checklist.
 - **Rules that must carry over:** no real person in `sources/demo.py`; never attach a sanctions, crime or adverse finding to a real person's name in demo content (Rishi Sunak's preset shows PEP status only); canned demo text must never assert a score or band that the live calculation might contradict; SAR/STR drafts are always marked unfiled and need human approval.
