@@ -30,6 +30,7 @@
       <button class="navtab" id="tab-report" role="tab" aria-selected="false" type="button">Report</button>
       <button class="navtab" id="tab-risk" role="tab" aria-selected="false" type="button">Risk Assessment</button>
       <button class="navtab" id="tab-workspace" role="tab" aria-selected="false" type="button">Investigations</button>
+      <button class="navtab" id="tab-connectors" role="tab" aria-selected="false" type="button">Connectors</button>
     </nav>
     <div class="sidebar-sources">
       <span class="sidebar-label">Sources</span>
@@ -45,6 +46,7 @@
   <div class="content-area">
     <header class="topbar">
       <span class="topbar-title">Sanctions, PEP &amp; beneficial ownership screening</span>
+      <span class="researcher-pill" id="researcher-pill" title="Claude research worker">Claude researcher offline</span>
       <span class="spacer" id="status">ready</span>
     </header>
 
@@ -97,6 +99,15 @@
             </select>
           </div>
 
+          <label for="deep-research">Deep research by Claude</label>
+          <select id="deep-research">
+            <option value="">Off: registries and lists only</option>
+            <option value="standard">Standard</option>
+            <option value="enhanced">Enhanced: deeper ownership and news</option>
+          </select>
+          <p class="hint">Queues a web research job for the Claude session on your laptop.
+            Its findings wait for your Confirm or Dismiss before they affect the score.</p>
+
           <button type="submit" id="go">Screen</button>
         </form>
 
@@ -108,6 +119,8 @@
           <input id="doc-file" type="file" accept=".pdf,.txt">
           <button class="ghost" id="doc-scan" type="button">Scan document</button>
         </div>
+
+        <div class="research-status" id="research-status" hidden></div>
 
         <div class="section" id="errors" style="margin-top:22px"></div>
       </section>
@@ -235,6 +248,10 @@
               <div id="activity-list"><p class="empty">Loading…</p></div>
             </section>
           </div>
+        </div>
+
+        <div class="pane" id="pane-connectors">
+          <div class="workspace" id="connectors"><p class="empty">Loading…</p></div>
         </div>
       </section>
 

@@ -407,3 +407,61 @@ dd a{font-family:var(--sans); font-size:12px}
           border-radius:var(--radius-md); padding:14px 16px; margin-bottom:12px; box-shadow:var(--shadow-sm)}
 .sanction .t{font-weight:600; font-size:15px; margin-bottom:4px}
 .sanction .facts{grid-template-columns:150px 1fr}
+
+/* ---------------- Claude research worker ---------------- */
+.researcher-pill{
+  display:inline-flex; align-items:center; gap:6px; margin-left:auto; margin-right:12px;
+  padding:4px 10px; border-radius:var(--radius-pill); border:1px solid var(--line);
+  font:500 12px/1 var(--sans); color:var(--muted); background:var(--panel); white-space:nowrap;
+}
+.researcher-pill:before{content:""; width:7px; height:7px; border-radius:50%; background:var(--muted)}
+.researcher-pill.online{color:var(--green); border-color:var(--green); background:var(--green-soft)}
+.researcher-pill.online:before{background:var(--green); animation:researcher-pulse 1.6s ease-in-out infinite}
+@keyframes researcher-pulse{50%{opacity:.35}}
+.topbar .researcher-pill + .spacer{margin-left:0}
+
+.research-status{
+  margin-top:18px; padding:12px 14px; border-radius:var(--radius-sm);
+  border:1px solid var(--line); background:var(--panel); font-size:13px;
+}
+.research-status .research-step{margin-top:4px; color:var(--muted)}
+.research-status.queued .research-step:after,
+.research-status.researching .research-step:after{content:"…"; animation:researcher-pulse 1.2s infinite}
+.research-status.completed{border-color:var(--green)}
+.research-status.failed{border-color:var(--red)}
+.research-status button{margin-top:8px}
+.err-text{color:var(--red); margin-top:4px}
+
+.research-reviewer{display:flex; align-items:center; gap:8px; font-size:12.5px; margin:0 0 10px}
+.research-reviewer input{max-width:220px; height:30px}
+.research-items{list-style:none; padding:0; margin:0}
+.research-item{
+  border:1px solid var(--line); border-left:3px solid var(--orange); border-radius:var(--radius-sm);
+  padding:9px 11px; margin-bottom:8px; background:var(--bg);
+}
+.research-item.confirmed{border-left-color:var(--red)}
+.research-item.dismissed{border-left-color:var(--line); opacity:.65}
+.research-item .sev{margin-left:6px}
+.research-actions{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px}
+.research-actions button{width:auto}
+.review-state{font-size:12px; color:var(--muted); margin-right:auto}
+.review-state.confirmed{color:var(--red)}
+.review-state.pending{color:var(--orange)}
+.research-timeline{padding-left:18px; margin:0}
+.research-timeline li{margin-bottom:6px}
+.research-timeline li.dismissed{opacity:.6}
+
+.conn-grid{display:grid; grid-template-columns:minmax(160px, 220px) minmax(0, 320px); gap:8px 14px; align-items:center; margin-bottom:12px}
+.conn-grid label{margin:0}
+.conn-sources{display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px 14px; margin-bottom:14px}
+.conn-source{display:flex; align-items:center; gap:8px; margin:0; font:400 13px/1.35 var(--sans); text-transform:none; letter-spacing:normal; color:var(--ink)}
+.conn-source input{width:auto; height:auto}
+#conn-save{width:auto}
+.job-status{font:600 11px/1 var(--mono); text-transform:uppercase; padding:3px 7px; border-radius:6px; background:var(--bg)}
+.job-status.completed{color:var(--green)}
+.job-status.failed{color:var(--red)}
+.job-status.researching,.job-status.queued{color:var(--orange)}
+@media (max-width: 700px){
+  .conn-grid{grid-template-columns:1fr}
+  .researcher-pill{display:none}
+}

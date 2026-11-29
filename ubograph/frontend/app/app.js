@@ -230,6 +230,14 @@ $('#form').addEventListener('submit', async (event) => {
     const payload = await response.json();
     if (payload.error) throw new Error(payload.error);
     render(payload);
+    const depth = $('#deep-research').value;
+    if (depth) {
+      const fields = Object.fromEntries(params.entries());
+      // Attach the scanned document only if this search is for the name it gave.
+      const scan = state.lastScan;
+      const file = scan && scan.name === fields.name ? scan.file : null;
+      await startResearch({...fields, depth}, file);
+    }
   } catch (error) {
     $('#errors').innerHTML = `<div class="err">${escapeHtml(error.message)}</div>`;
     $('#status').textContent = 'error';
@@ -241,15 +249,17 @@ $('#form').addEventListener('submit', async (event) => {
 /* ------------------------------------------------------------------ *
  * Tabs
  * ------------------------------------------------------------------ */
+const TABS = ['graph', 'table', 'report', 'risk', 'workspace', 'connectors'];
 function showTab(name) {
-  ['graph', 'table', 'report', 'risk', 'workspace'].forEach((tab) => {
+  TABS.forEach((tab) => {
     $('#tab-' + tab).setAttribute('aria-selected', String(tab === name));
     $('#pane-' + tab).classList.toggle('active', tab === name);
   });
   if (name === 'graph') resize();
   if (name === 'workspace') loadWorkspace();
+  if (name === 'connectors') loadConnectors();
 }
-['graph', 'table', 'report', 'risk', 'workspace'].forEach((tab) => {
+TABS.forEach((tab) => {
   $('#tab-' + tab).addEventListener('click', () => showTab(tab));
 });
 
@@ -793,27 +803,92 @@ async function loadSatelliteView(address) {
 // this entity's own already-screened data. No model call, no live action:
 // the draft SAR/STR is explicitly unfiled, and nothing is ever frozen or
 // blocked from here. Steps reveal in sequence purely for presentation.
+const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
+
+function sourceLink(url, label) {
+  if (!/^https?:\/\//i.test(url || '')) return '';
+  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(label || url)}</a>`;
+}
+
+function reviewState(review) {
+  if (!review) return '<span class="review-state pending">Pending your review</span>';
+  const who = review.reviewer || 'unnamed reviewer';
+  return `<span class="review-state ${escapeHtml(review.decision)}">${review.decision === 'confirmed' ? 'Confirmed' : 'Dismissed'}
+    by ${escapeHtml(who)}, ${escapeHtml(formatDubai(review.decided_at))}</span>`;
+}
+
+function researchSteps(research) {
+  const resolution = research.subject_resolution || {};
+  const namesakes = resolution.namesakes_excluded || [];
+  const identity = `<p><b>${escapeHtml(resolution.matched_identity || 'No confident match')}</b>
+      · confidence ${escapeHtml(String(resolution.confidence))}</p>
+    ${research.summary ? `<p>${escapeHtml(research.summary)}</p>` : ''}
+    ${namesakes.length ? `<p>Namesakes ruled out:</p><ul>${namesakes.map((n) =>
+      `<li>${escapeHtml(n.name)}: ${escapeHtml(n.reason)}</li>`).join('')}</ul>` : ''}`;
+
+  const items = research.items || [];
+  const evidence = `<label class="research-reviewer">Reviewer
+      <input id="research-reviewer" type="text" value="${escapeHtml(reviewerName())}" placeholder="Your name"></label>
+    ${items.length ? `<ul class="research-items">${items.map((item) => `
+      <li class="research-item ${escapeHtml((item.review || {}).decision || 'pending')}">
+        <div><b>${escapeHtml(item.title)}</b>
+          ${item.severity ? `<span class="sev ${escapeHtml(item.severity)}">${escapeHtml(item.severity)} if confirmed</span>` : ''}</div>
+        <div>${escapeHtml(item.detail || '')} ${sourceLink(item.url, 'source')}</div>
+        <div class="research-actions">${reviewState(item.review)}
+          <button class="ghost small" type="button" data-review="confirmed" data-key="${escapeHtml(item.key)}">Confirm</button>
+          <button class="ghost small" type="button" data-review="dismissed" data-key="${escapeHtml(item.key)}">Dismiss</button>
+        </div>
+      </li>`).join('')}</ul>` : '<p class="empty">No sanctions, PEP or adverse-media findings were reported.</p>'}
+    <p class="note">Only findings you confirm change the score and appear in documents.
+      ${research.entity_count} entities and ${research.relationship_count} relationships from the research
+      are already merged into the graph, each with its source.</p>
+    <details><summary>${(research.sources || []).length} sources opened,
+      ${(research.research_log || []).length} queries run</summary>
+      <ul>${(research.sources || []).map((s) => `<li>${sourceLink(s.url, s.title || s.url)}
+        <span class="empty">${escapeHtml(s.accessed_at || '')}</span></li>`).join('')}</ul>
+      <p class="note">Queries: ${escapeHtml((research.research_log || []).map((q) =>
+        typeof q === 'string' ? q : q.query).join(' · '))}</p>
+      ${(research.limitations || []).length ? `<p class="note">Limitations: ${escapeHtml(research.limitations.join('; '))}</p>` : ''}
+    </details>`;
+
+  const timeline = (research.adverse_timeline || []).length
+    ? `<ol class="research-timeline">${research.adverse_timeline.map((item) => `
+        <li class="${escapeHtml((item.review || {}).decision || 'pending')}"><b>${escapeHtml(item.date || 'undated')}</b>
+          ${escapeHtml(item.title)} ${sourceLink(item.url, 'source')} · ${reviewState(item.review)}</li>`).join('')}</ol>`
+    : '<p class="empty">No adverse media reported.</p>';
+
+  return [
+    {label: 'Claude research: identity reasoning', body: identity},
+    {label: 'Claude research: evidence to review', body: evidence},
+    {label: 'Adverse-media timeline', body: timeline},
+  ];
+}
+
 function acaHtml(report) {
   const aca = report.aca;
   const steps = [
-    {label: '① Entity resolution', body: escapeHtml(aca.entity_resolution)},
-    {label: '② Contextual risk reasoning', body: escapeHtml(report.subject.band_reason || '')},
-    {label: '③ Evidence reviewed', body: `<ul>${aca.risk_factors.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>`},
+    {label: 'Entity resolution', body: escapeHtml(aca.entity_resolution)},
+    {label: 'Contextual risk reasoning', body: escapeHtml(report.subject.band_reason || '')},
   ];
+  if (aca.research) steps.push(...researchSteps(aca.research));
+  steps.push(
+    {label: 'Evidence reviewed', body: `<ul>${aca.risk_factors.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>`},
+  );
   if (aca.draft_sar) {
     steps.push({
-      label: '④ Draft SAR / STR narrative',
+      label: 'Draft SAR / STR narrative (unfiled draft, needs human approval)',
       body: `<div class="aca-sar">${escapeHtml(aca.draft_sar).replace(/\n/g, '<br>')}</div>`,
     });
   }
   steps.push({
-    label: `⑤ Recommended action — rating: ${escapeHtml(aca.overall_rating)}`,
+    label: `Recommended action — rating: ${escapeHtml(aca.overall_rating)}`,
     body: `<ul>${aca.recommended_actions.map((a) => `<li>${escapeHtml(a)}</li>`).join('')}</ul>`,
   });
   steps.push({
-    label: '⑥ Audit trail (explainable, for regulator review)',
+    label: 'Audit trail (explainable, for regulator review)',
     body: `<ol>${aca.audit_trail.map((e) => `<li><b>${escapeHtml(e.step)}:</b> ${escapeHtml(e.detail)}</li>`).join('')}</ol>`,
   });
+  steps.forEach((step, i) => { step.label = `${CIRCLED[i] || `${i + 1}.`} ${step.label}`; });
   return `<div class="aca-panel" id="aca-panel">
     <div class="aca-head">
       <span class="aca-badge">ACA</span>
@@ -998,6 +1073,27 @@ function renderReport(report) {
   if (saveReviewButton) {
     saveReviewButton.addEventListener('click', () => saveAdverseMediaReview(s.name, report.media));
   }
+  const deepButton = $('#am-deep-research');
+  if (deepButton) {
+    deepButton.addEventListener('click', async () => {
+      deepButton.disabled = true;
+      try {
+        await startResearch({
+          name: s.name, entity_type: ['person', 'company'].includes(s.type) ? s.type : 'any',
+          nationality: s.type === 'person' ? s.country : '', reg_number: s.reg_number || '',
+          birth_date: s.birth_date || '', country: s.country || '',
+        });
+        deepButton.textContent = 'Queued for Claude';
+      } catch (error) {
+        alert(error.message);
+        deepButton.disabled = false;
+      }
+    });
+  }
+  const research = (report.aca || {}).research;
+  $$('#report [data-review]').forEach((button) => {
+    button.addEventListener('click', () => reviewResearchItem(research.job_id, button.dataset.key, button.dataset.review));
+  });
 }
 
 async function saveAdverseMediaReview(name, media) {
@@ -1105,6 +1201,9 @@ function adverseMediaPanel(name, media) {
         <a href="${escapeHtml(manual.url)}" target="_blank" rel="noopener">Open manual search →</a>
         &nbsp;·&nbsp;
         <a href="${escapeHtml(manual.general_url)}" target="_blank" rel="noopener">Know more about ${escapeHtml(name)} →</a>
+        &nbsp;·&nbsp;
+        <button class="ghost small" id="am-deep-research" type="button"
+          title="Queue a cited web research job for the Claude session on your laptop">Deep research by Claude</button>
       </p>
 
       <label for="am-classification">Your classification</label>
@@ -1715,6 +1814,221 @@ $('#watch-check-all').addEventListener('click', async (event) => {
 });
 
 /* ------------------------------------------------------------------ *
+ * Claude research worker — the app queues jobs; a Claude Code session on
+ * the laptop (CLAUDE.md, worker.py) researches them and posts a cited
+ * result, which the server merges into the same graph and report.
+ * ------------------------------------------------------------------ */
+const RESEARCH_STATUS_LABEL = {
+  queued: 'Queued, waiting for the Claude researcher',
+  researching: 'Claude is researching',
+  completed: 'Research done',
+  failed: 'Research failed',
+};
+let researchPoll = null;
+
+function reviewerName() {
+  try { return localStorage.getItem('sanctionsplus-reviewer') || ''; } catch (e) { return ''; }
+}
+function saveReviewerName(name) {
+  try { localStorage.setItem('sanctionsplus-reviewer', name); } catch (e) { /* ignore */ }
+}
+
+async function refreshResearcherPill() {
+  try {
+    const status = await (await fetch('/api/research/status')).json();
+    const pill = $('#researcher-pill');
+    pill.classList.toggle('online', !!status.online);
+    pill.textContent = !status.enabled ? 'Claude researcher off'
+      : status.online ? 'Claude researcher online' : 'Claude researcher offline';
+    pill.title = `${status.queued || 0} queued, ${status.researching || 0} in progress`
+      + (status.last_seen ? ` · last seen ${formatDubai(status.last_seen)}` : '');
+  } catch (e) { /* the next poll will try again */ }
+}
+
+async function startResearch(fields, file) {
+  const form = new FormData();
+  Object.entries(fields).forEach(([key, value]) => { if (value) form.append(key, value); });
+  if (file) form.append('file', file);
+  const response = await fetch('/api/research', {method: 'POST', body: form});
+  const job = await response.json();
+  if (!response.ok) throw new Error(job.error || 'Could not queue the research job.');
+  trackResearch(job.id);
+  refreshResearcherPill();
+  return job;
+}
+
+function showResearchStatus(job) {
+  const box = $('#research-status');
+  box.hidden = false;
+  box.className = `research-status ${job.status}`;
+  box.innerHTML = `<b>Claude research #${job.id}</b> · ${escapeHtml(job.subject.name)} (${escapeHtml(job.depth)})
+    <div class="research-step">${escapeHtml(RESEARCH_STATUS_LABEL[job.status] || job.status)}${
+      job.status === 'completed' ? ` · ${job.item_count || 0} finding(s) to review` : ''}</div>
+    ${job.status === 'failed' ? `<div class="err-text">${escapeHtml(job.error || '')}</div>
+      <button class="ghost small" id="research-retry" type="button">Retry</button>` : ''}
+    ${job.status === 'completed' ? '<button class="ghost small" id="research-open" type="button">Open result</button>' : ''}`;
+  const retry = $('#research-retry');
+  if (retry) retry.addEventListener('click', async () => {
+    await fetch(`/api/research/${job.id}/retry`, {method: 'POST'});
+    trackResearch(job.id);
+  });
+  const open = $('#research-open');
+  if (open) open.addEventListener('click', () => loadResearchPayload(job.id));
+}
+
+function trackResearch(jobId) {
+  clearInterval(researchPoll);
+  const tick = async () => {
+    try {
+      const job = await (await fetch(`/api/research/${jobId}`)).json();
+      if (job.error) { clearInterval(researchPoll); return; }
+      showResearchStatus(job);
+      if (job.status === 'completed' || job.status === 'failed') {
+        clearInterval(researchPoll);
+        if (job.status === 'completed') await loadResearchPayload(jobId);
+      }
+    } catch (e) { /* keep polling */ }
+  };
+  tick();
+  researchPoll = setInterval(tick, 4000);
+}
+
+async function loadResearchPayload(jobId, nodeId) {
+  const response = await fetch(`/api/research/${jobId}/payload`);
+  const payload = await response.json();
+  if (!response.ok) { alert(payload.error || 'Could not load the research result.'); return; }
+  if (payload.query && payload.query.name) $('#name').value = payload.query.name;
+  render(payload);
+  const target = nodeId || (payload.research && payload.research.subject_id);
+  if (target && payload.nodes.some((n) => n.id === target)) await openReport(target);
+}
+
+async function reviewResearchItem(jobId, itemKey, decision) {
+  const input = $('#research-reviewer');
+  const reviewer = input ? input.value.trim() : '';
+  if (!reviewer) { alert('Enter your name as the reviewer first.'); if (input) input.focus(); return; }
+  saveReviewerName(reviewer);
+  const response = await fetch(`/api/research/${jobId}/review`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({item_key: itemKey, decision, reviewer}),
+  });
+  if (!response.ok) { alert((await response.json()).error || 'Could not save the decision.'); return; }
+  await loadResearchPayload(jobId, state.report && state.report.subject.id);
+}
+
+async function loadConnectors() {
+  const target = $('#connectors');
+  try {
+    const [config, status, list] = await Promise.all([
+      fetch('/api/research/settings').then((r) => r.json()),
+      fetch('/api/research/status').then((r) => r.json()),
+      fetch('/api/research').then((r) => r.json()),
+    ]);
+    const token = config.can_manage_token ? await fetch('/api/research/token').then((r) => r.json()) : null;
+    const s = config.settings;
+    target.innerHTML = `
+      <section class="ws-section">
+        <h3>Claude researcher</h3>
+        <p class="note"><span class="researcher-pill ${status.online ? 'online' : ''}">${
+          !status.enabled ? 'Off: no worker token' : status.online ? 'Online' : 'Offline'}</span>
+          ${status.last_seen ? `Last seen ${escapeHtml(formatDubai(status.last_seen))}.` : 'Not seen yet.'}
+          ${status.queued} queued, ${status.researching} in progress.</p>
+        <p class="note">Daily use: start the site, open Claude Code in the <code>sanctions-plus</code>
+          folder, and say <b>start the screener</b>. Jobs queued for more than 24 hours fail with
+          "Researcher offline".</p>
+      </section>
+
+      <section class="ws-section">
+        <h3>Research settings</h3>
+        <div class="conn-grid">
+          <label for="conn-depth">Research depth</label>
+          <select id="conn-depth">${config.depths.map((d) =>
+            `<option value="${d}" ${s.depth === d ? 'selected' : ''}>${d}</option>`).join('')}</select>
+          <label for="conn-languages">Languages (comma separated)</label>
+          <input id="conn-languages" type="text" value="${escapeHtml(s.languages.join(', '))}">
+          <label for="conn-max">Maximum sources per job</label>
+          <input id="conn-max" type="number" min="5" max="200" value="${s.max_sources}">
+          <label for="conn-years">Search news back (years)</label>
+          <input id="conn-years" type="number" min="1" max="30" value="${s.news_years}">
+        </div>
+        <p class="note">Sources Claude may use:</p>
+        <div class="conn-sources">${config.source_options.map((o) => `<label class="conn-source">
+          <input type="checkbox" data-source="${o.key}" ${s.sources.includes(o.key) ? 'checked' : ''}>
+          ${escapeHtml(o.label)}</label>`).join('')}</div>
+        <button class="ghost" id="conn-save" type="button">Save settings</button>
+        <span class="empty" id="conn-saved"></span>
+      </section>
+
+      <section class="ws-section">
+        <h3>Worker token</h3>
+        ${token ? `<p class="note">worker.py reads this from <code>ubograph/.env</code>. Regenerating it
+            locks out any worker still using the old one.</p>
+          <div class="ws-form"><input id="conn-token" type="password" readonly value="${escapeHtml(token.token || '')}">
+            <button class="ghost" id="conn-token-show" type="button">Show</button>
+            ${config.on_render ? '' : '<button class="ghost" id="conn-token-new" type="button">Regenerate</button>'}</div>`
+          : `<p class="note">${config.token_configured ? 'Set. ' : 'Not set. '}For safety the token can only be
+            viewed on the machine running the app${config.on_render ? '; on Render, set WORKER_TOKEN in the dashboard' : ''}.</p>`}
+      </section>
+
+      <section class="ws-section">
+        <h3>Research queue</h3>
+        ${list.jobs.length ? `<table><thead><tr><th>#</th><th>Subject</th><th>Depth</th><th>Status</th>
+          <th>Queued</th><th>Note</th><th></th></tr></thead><tbody>${list.jobs.map((j) => `<tr>
+            <td>${j.id}</td><td>${escapeHtml(j.subject.name)}</td><td>${escapeHtml(j.depth)}</td>
+            <td><span class="job-status ${escapeHtml(j.status)}">${escapeHtml(j.status)}</span></td>
+            <td>${escapeHtml(formatDubai(j.created_at))}</td>
+            <td>${escapeHtml(j.error || (j.status === 'completed' ? `${j.item_count || 0} finding(s)` : ''))}</td>
+            <td>${j.status === 'failed' ? `<button class="ghost small" data-retry="${j.id}" type="button">Retry</button>` : ''}
+              ${j.status === 'completed' ? `<button class="ghost small" data-open="${j.id}" type="button">Open</button>` : ''}</td>
+          </tr>`).join('')}</tbody></table>` : '<p class="empty">No research jobs yet.</p>'}
+      </section>
+
+      <section class="ws-section">
+        <h3>Research rules</h3>
+        <ul>${config.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>
+      </section>`;
+
+    $('#conn-save').addEventListener('click', async () => {
+      const body = {
+        depth: $('#conn-depth').value,
+        languages: $('#conn-languages').value.split(',').map((l) => l.trim()).filter(Boolean),
+        max_sources: $('#conn-max').value,
+        news_years: $('#conn-years').value,
+        sources: $$('[data-source]').filter((c) => c.checked).map((c) => c.dataset.source),
+      };
+      const response = await fetch('/api/research/settings', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+      });
+      const saved = await response.json();
+      $('#conn-saved').textContent = response.ok ? 'Saved.' : saved.error;
+    });
+    const show = $('#conn-token-show');
+    if (show) show.addEventListener('click', () => {
+      const field = $('#conn-token');
+      field.type = field.type === 'password' ? 'text' : 'password';
+      show.textContent = field.type === 'password' ? 'Show' : 'Hide';
+    });
+    const regenerate = $('#conn-token-new');
+    if (regenerate) regenerate.addEventListener('click', async () => {
+      if (!confirm('Regenerate the worker token? A running worker will need restarting.')) return;
+      await fetch('/api/research/token/regenerate', {method: 'POST'});
+      loadConnectors();
+    });
+    $$('[data-retry]').forEach((b) => b.addEventListener('click', async () => {
+      await fetch(`/api/research/${b.dataset.retry}/retry`, {method: 'POST'});
+      loadConnectors();
+    }));
+    $$('[data-open]').forEach((b) => b.addEventListener('click', () => loadResearchPayload(+b.dataset.open)));
+  } catch (error) {
+    target.innerHTML = `<p class="err">Could not load connector settings: ${escapeHtml(error.message)}</p>`;
+  }
+}
+
+refreshResearcherPill();
+setInterval(refreshResearcherPill, 15000);
+
+/* ------------------------------------------------------------------ *
  * Document intake — upload a purchase/onboarding document instead of
  * typing a name. intake.py pulls a labelled counterparty line out of the
  * file (no AI call); the steps below just animate quickly over that real,
@@ -1755,6 +2069,7 @@ async function runDocScan() {
     $('#errors').innerHTML = `<div class="err"><b>Document scan</b>: ${escapeHtml(result.error)}</div>`;
     return;
   }
+  state.lastScan = {name: result.name, file: fileInput.files[0]};
   $('#name').value = result.name;
   $('#entity_type').value = result.entity_type || 'any';
   syncOptional();
