@@ -1,10 +1,16 @@
 """Smoke tests. Run with: python test_ubograph.py  (no pytest needed)."""
+import json
+import pathlib
 import sys
 
 import pdf as pdf_renderer
 from graph import band_reason, build_graph, find_ubos, risk_band, run_detectors
 import config
 import db
+import tempfile
+# Tests save cases, reviews and research decisions; keep them out of the real
+# workspace database (set before server.py's import-time db.init()).
+db._DB_PATH = pathlib.Path(tempfile.mkdtemp()) / "test_sanctionsplus.db"
 import tz
 from sources import opencorporates
 from sources import opensanctions
@@ -13,6 +19,7 @@ import geocode
 import goaml
 import package
 import reasons
+import research
 import risk_rating
 from reference import country_label, fatf_marking, jurisdiction_label, sanctioning_bodies, un_sanctioned
 import report
@@ -641,7 +648,9 @@ def test_edd_checklist():
     webb = next(n["id"] for n in payload["nodes"] if n["name"] == "Marcus Webb")
     report = build_report(payload, webb)
     rows = edd.build_checklist(report)
-    check("all seven trigger questions are present", len(rows) == 7)
+    check("all eight trigger questions are present", len(rows) == 8)
+    media_row = next(r for r in rows if "adverse media" in r["question"])
+    check("adverse media says Not checked when no research has run", media_row["answer"] == "Not checked")
     complex_row = next(r for r in rows if "complexity" in r["question"])
     check("nominee director's complex-structure question answers Yes",
           complex_row["answer"] == "Yes")
@@ -962,6 +971,194 @@ def test_identity_matches_surface_in_report():
               len(report["identity_matches"]) == 1)
 
 
+# --- Claude research worker ---------------------------------------------
+# Fixtures are invented demo data on example.com, never real people.
+
+FIXTURES = pathlib.Path(__file__).resolve().parent / "tests_fixtures"
+
+
+def _fresh_db():
+    import tempfile
+    db._DB_PATH = pathlib.Path(tempfile.mkdtemp()) / "research_test.db"
+    db.init()
+
+
+def _fixture(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def _job(job_id, fixture, subject):
+    return {"id": job_id, "status": "completed", "depth": "standard", "subject": subject,
+            "result": _fixture(fixture)}
+
+
+def test_research_result_validation():
+    print("research.validate_result — schema, citations, quotes, legal status")
+    check("Falcon fixture is valid", research.validate_result(_fixture("research_falcon.json")) == [])
+    check("namesake fixture is valid", research.validate_result(_fixture("research_webb_namesake.json")) == [])
+    bad = _fixture("research_falcon.json")
+    bad["adverse_media"][0]["url"] = "https://example.com/never-opened"
+    bad["adverse_media"][1]["quote"] = "word " * 30
+    bad["adverse_media"][2]["legal_status"] = "guilty"
+    bad["relationships"][0]["origin"] = "opensanctions"
+    problems = " | ".join(research.validate_result(bad))
+    check("a URL not in sources[] is rejected", "not in sources[]" in problems)
+    check("a quote over 25 words is rejected", "longer than 25 words" in problems)
+    check("an unknown legal status is rejected", "legal_status must be one of" in problems)
+    check("relationship provenance must be claude_research", 'origin must be "claude_research"' in problems)
+    check("missing keys are reported", any("missing key" in p for p in research.validate_result({})))
+
+
+def test_adverse_media_severity_mapping():
+    print("adverse-media detector severity: conviction > charge/investigation > allegation")
+    from graph import adverse_media_severity
+    check("financial-crime conviction is high",
+          adverse_media_severity({"legal_status": "conviction", "category": "money laundering"}) == "high")
+    check("other conviction is medium",
+          adverse_media_severity({"legal_status": "conviction", "category": "traffic offence"}) == "medium")
+    check("charge is medium", adverse_media_severity({"legal_status": "charge", "category": "fraud"}) == "medium")
+    check("investigation is medium", adverse_media_severity({"legal_status": "investigation"}) == "medium")
+    check("allegation is low", adverse_media_severity({"legal_status": "allegation"}) == "low")
+    check("acquittal raises no finding", adverse_media_severity({"legal_status": "acquittal"}) is None)
+
+
+def test_research_merge_and_review_gating():
+    print("research merges through resolution; only confirmed claims reach the score")
+    _fresh_db()
+    job = _job(101, "research_falcon.json", {"name": "Falcon Capital", "type": "company"})
+    base = run_search("Falcon Capital", hops=3)
+    merged = run_search("Falcon Capital", hops=3, research_job=job)
+    research_block = merged["research"]
+    check("subject resolved onto the existing company by registration number",
+          research_block["subject_id"] == "demo:falcon-capital-fze")
+    check("new research entity added", any(n["name"] == "Sable Ridge Advisory DMCC" for n in merged["nodes"]))
+    check("same person is merged, not duplicated",
+          sum(1 for n in merged["nodes"] if n["name"] == "James Okoro") == 1)
+    check("research edges carry their source URL",
+          any(e.get("origin") == "claude_research" and e.get("source_url") for e in merged["edges"]))
+    check("pending claims raise no adverse-media finding",
+          not any(f["kind"] == "adverse_media" for f in merged["findings"]))
+    check("the plain search is unchanged by research's existence", "research" not in base)
+
+    for key in ("adverse:0", "adverse:1", "adverse:2"):
+        db.save_research_review(101, key, "confirmed", "Tester")
+    confirmed = run_search("Falcon Capital", hops=3, research_job=job)
+    kinds = [f["severity"] for f in confirmed["findings"] if f["kind"] == "adverse_media"]
+    check("confirmed investigation and allegation become findings, acquittal does not",
+          sorted(kinds) == ["low", "medium"])
+    check("findings never state guilt",
+          all("not a finding of guilt" in f["detail"] for f in confirmed["findings"] if f["kind"] == "adverse_media"))
+
+    db.save_research_review(101, "adverse:0", "dismissed", "Tester")
+    dismissed = run_search("Falcon Capital", hops=3, research_job=job)
+    check("the latest decision wins: a dismissed item drops out",
+          [f["severity"] for f in dismissed["findings"] if f["kind"] == "adverse_media"] == ["low"])
+
+
+def test_research_namesake_is_linked_not_merged():
+    print("a researched namesake stays a separate person, linked for review")
+    _fresh_db()
+    job = _job(102, "research_webb_namesake.json",
+               {"name": "Marcus Webb", "type": "person", "birth_date": "1958"})
+    db.save_research_review(102, "adverse:0", "confirmed", "Tester")
+    payload = run_search("Marcus Webb", entity_type="person", hops=2, research_job=job)
+    subject_id = payload["research"]["subject_id"]
+    nodes = {n["id"]: n for n in payload["nodes"]}
+    check("research subject is its own node", subject_id != "demo:marcus-webb" and subject_id in nodes)
+    check("it is linked to the demo record as a possible match",
+          any(e["type"] == "possibly_same_as" and {e["source"], e["target"]} == {subject_id, "demo:marcus-webb"}
+              for e in payload["edges"]))
+    check("the other Marcus Webb keeps his own birth date and gets no adverse media",
+          nodes["demo:marcus-webb"]["birth_date"] == "1975-09-30" and "adverse_media" not in nodes["demo:marcus-webb"])
+    check("the conviction lands on the researched person only", nodes[subject_id]["risk_band"] == "red")
+
+
+def test_research_job_lifecycle_and_expiry():
+    print("research job queue: claim, complete, fail, retry, 24-hour expiry")
+    _fresh_db()
+    job_id = db.create_research_job({"name": "Test Subject"}, {"name": "Test Subject"})
+    check("new job is queued", db.get_research_job(job_id)["status"] == "queued")
+    check("cannot complete before claiming", not db.complete_research_job(job_id, {}))
+    check("claim succeeds once", db.claim_research_job(job_id) and not db.claim_research_job(job_id))
+    check("complete after claim", db.complete_research_job(job_id, {"summary": "x"}))
+    second = db.create_research_job({"name": "Second"}, {"name": "Second"})
+    check("fail with a reason", db.fail_research_job(second, "blocked") and
+          db.get_research_job(second)["error"] == "blocked")
+    check("retry puts a failed job back in the queue",
+          db.retry_research_job(second) and db.get_research_job(second)["status"] == "queued")
+    import time as _time
+    db.expire_research_jobs(now=_time.time() + db.JOB_TIMEOUT_SECONDS + 60)
+    expired = db.get_research_job(second)
+    check("a job queued over 24 hours fails as Researcher offline",
+          expired["status"] == "failed" and expired["error"] == "Researcher offline")
+
+
+def test_worker_routes():
+    print("/api/worker/* — token auth, claim/complete, validation, heartbeat")
+    _fresh_db()
+    client = server.app.test_client()
+    saved = config.WORKER_TOKEN
+    try:
+        config.WORKER_TOKEN = ""
+        check("worker routes are off without a token", client.get("/api/worker/jobs").status_code == 503)
+        config.WORKER_TOKEN = "test-token"
+        headers = {"X-Worker-Token": "test-token"}
+        check("a wrong token is refused",
+              client.get("/api/worker/jobs", headers={"X-Worker-Token": "nope"}).status_code == 401)
+        check("researcher shows offline before any worker call",
+              client.get("/api/research/status").get_json()["online"] is False)
+        job_id = client.post("/api/research", json={"name": "Falcon Capital"}).get_json()["id"]
+        jobs = client.get("/api/worker/jobs", headers=headers).get_json()["jobs"]
+        check("queued job is listed to the worker", [j["id"] for j in jobs] == [job_id])
+        check("researcher shows online after a worker call",
+              client.get("/api/research/status").get_json()["online"] is True)
+        check("claim", client.post(f"/api/worker/jobs/{job_id}/claim", headers=headers).status_code == 200)
+        check("an invalid result is rejected with its problems",
+              client.post(f"/api/worker/jobs/{job_id}/complete", headers=headers, json={}).status_code == 422)
+        done = client.post(f"/api/worker/jobs/{job_id}/complete", headers=headers,
+                           json=_fixture("research_falcon.json"))
+        check("a valid result completes the job", done.status_code == 200)
+        check("review needs a known item",
+              client.post(f"/api/research/{job_id}/review",
+                          json={"item_key": "adverse:99", "decision": "confirmed"}).status_code == 400)
+        check("review is recorded", client.post(f"/api/research/{job_id}/review",
+              json={"item_key": "adverse:0", "decision": "confirmed", "reviewer": "QA"}).status_code == 200)
+        check("the decision is in the activity log",
+              any(a["action"] == "research_finding_confirmed" for a in db.recent_activity(20)))
+        payload = client.get(f"/api/research/{job_id}/payload").get_json()
+        check("merged payload carries the confirmed finding",
+              any(f["kind"] == "adverse_media" for f in payload["findings"]))
+        check("token visible from the machine itself",
+              client.get("/api/research/token", environ_base={"REMOTE_ADDR": "127.0.0.1"}).status_code == 200)
+        check("token hidden from other machines",
+              client.get("/api/research/token", environ_base={"REMOTE_ADDR": "192.168.1.20"}).status_code == 403)
+    finally:
+        config.WORKER_TOKEN = saved
+
+
+def test_research_reaches_documents_confirmed_only():
+    print("documents carry confirmed research only; the MOU carries none")
+    _fresh_db()
+    job = _job(103, "research_falcon.json", {"name": "Falcon Capital", "type": "company"})
+    db.save_research_review(103, "adverse:0", "confirmed", "Tester")
+    db.save_research_review(103, "adverse:1", "dismissed", "Tester")
+    payload = run_search("Falcon Capital", hops=3, research_job=job)
+    report_ = build_report(payload, payload["research"]["subject_id"])
+    text = pdf_text(pdf_renderer.render(report_))
+    check("PDF has the research section", "Claude research: human-confirmed findings" in text)
+    check("PDF includes the confirmed item", "money laundering" in text)
+    check("PDF leaves out the dismissed item", "misrepresentation" not in text)
+    check("EDD answers Yes for confirmed adverse media",
+          next(r for r in edd.build_checklist(report_) if "adverse media" in r["question"])["answer"] == "Yes")
+    xml = goaml.build_xml(report_).decode()
+    check("goAML export carries confirmed findings only",
+          "<confirmed_research_findings" in xml and "misrepresentation" not in xml)
+    sar = report.aca_briefing(report_)["draft_sar"] or ""
+    check("draft SAR is marked unfiled and needing approval", sar.startswith("UNFILED DRAFT"))
+    mou = pdf_text(pdf_renderer.render_mou_draft(report_))
+    check("MOU carries no findings (tipping-off risk)", "money laundering" not in mou)
+
+
 if __name__ == "__main__":
     for test in (
         test_name_normalisation,
@@ -1004,6 +1201,13 @@ if __name__ == "__main__":
         test_download_all_package,
         test_report_and_pdf,
         test_identity_matches_surface_in_report,
+        test_research_result_validation,
+        test_adverse_media_severity_mapping,
+        test_research_merge_and_review_gating,
+        test_research_namesake_is_linked_not_merged,
+        test_research_job_lifecycle_and_expiry,
+        test_worker_routes,
+        test_research_reaches_documents_confirmed_only,
     ):
         test()
     print()
