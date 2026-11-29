@@ -1,0 +1,64 @@
+{
+  "subject_resolution": {
+    "matched_identity": "Marcus Webb, born 1958, UK",
+    "confidence": "possible, needs human review",
+    "namesakes_excluded": [
+      {
+        "name": "Marcus Webb (born 1975)",
+        "reason": "different year of birth in the registry record"
+      }
+    ]
+  },
+  "sanctions_hits": [],
+  "pep": {
+    "is_pep": false,
+    "positions": [],
+    "relatives_close_associates": []
+  },
+  "entities": [
+    {
+      "id": "p1",
+      "type": "person",
+      "name": "Marcus Webb",
+      "birth_date": "1958",
+      "country": "gb",
+      "is_subject": true,
+      "source_url": "https://example.com/fixture/people/webb-1958",
+      "source": "claude_research"
+    }
+  ],
+  "relationships": [],
+  "adverse_media": [
+    {
+      "category": "tax evasion",
+      "severity": "high",
+      "date": "2019-09-09",
+      "outlet": "Example Times",
+      "url": "https://example.com/fixture/news/webb",
+      "quote": "Marcus Webb, 61, was convicted of tax evasion.",
+      "match_confidence": 0.7,
+      "legal_status": "conviction"
+    }
+  ],
+  "other_findings": [],
+  "sources": [
+    {
+      "url": "https://example.com/fixture/people/webb-1958",
+      "title": "Fixture profile: Marcus Webb 1958",
+      "accessed_at": "2026-11-29T12:00:00Z"
+    },
+    {
+      "url": "https://example.com/fixture/news/webb",
+      "title": "Fixture news: Webb",
+      "accessed_at": "2026-11-29T12:00:00Z"
+    }
+  ],
+  "research_log": [
+    "\"Marcus Webb\" convicted",
+    "\"Marcus Webb\" 1958"
+  ],
+  "limitations": [
+    "TEST FIXTURE: invented data on example.com for pipeline testing only."
+  ],
+  "summary": "Test fixture for namesake handling: a Marcus Webb born 1958, distinct from the demo record born 1975."
+}

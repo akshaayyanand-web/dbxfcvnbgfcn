@@ -6,6 +6,7 @@ from rapidfuzz import fuzz
 import config
 import db
 import keywords
+import research
 import risk_rating
 from graph import build_graph, run_detectors, subgraph_json
 from reference import country_label, fatf_marking, sanctioning_bodies
@@ -192,7 +193,10 @@ def run_search(
     scope: str = "default",
     hops: int = 3,
     include_adverse_media: bool = True,
+    research_job: Optional[dict] = None,
 ) -> dict:
+    """research_job: a completed Claude research job (db.get_research_job) to
+    merge in as one more source — see research.apply_to_store."""
     name = (name or "").strip()
     if not name:
         return {"error": "A name is required."}
@@ -245,6 +249,13 @@ def run_search(
         roots = _demo_roots(store, name, entity_type)
         sources_used.append("demo")
 
+    research_summary = None
+    if research_job and research_job.get("status") == "completed" and research_job.get("result"):
+        reviews = db.research_reviews(research_job["id"])
+        roots, subject_id = research.apply_to_store(store, roots, research_job, reviews)
+        sources_used.append(research.SOURCE_TAG)
+        research_summary = research.payload_summary(research_job, reviews, subject_id)
+
     # A reproducible, structured keyword search — no API key, no AI provider,
     # no configuration. Attached to every search; a screener runs it by hand
     # and records the outcome via /api/adverse_media/review.
@@ -277,6 +288,8 @@ def run_search(
             "adverse_media": media,
         }
     )
+    if research_summary:
+        payload["research"] = research_summary
 
     return payload
 

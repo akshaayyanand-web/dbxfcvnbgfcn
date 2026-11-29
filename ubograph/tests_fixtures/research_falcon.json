@@ -1,0 +1,143 @@
+{
+  "subject_resolution": {
+    "matched_identity": "Falcon Capital Holdings FZE, DMCC-114872 (Dubai)",
+    "confidence": 0.95,
+    "namesakes_excluded": [
+      {
+        "name": "Falcon Capital Partners LLP",
+        "reason": "UK partnership, different registration number and directors"
+      }
+    ]
+  },
+  "sanctions_hits": [],
+  "pep": {
+    "is_pep": false,
+    "positions": [],
+    "relatives_close_associates": []
+  },
+  "entities": [
+    {
+      "id": "e1",
+      "type": "company",
+      "name": "Falcon Capital Holdings FZE",
+      "reg_number": "DMCC-114872",
+      "jurisdiction": "ae_du",
+      "country": "ae",
+      "is_subject": true,
+      "source_url": "https://example.com/fixture/registry/falcon",
+      "source": "claude_research"
+    },
+    {
+      "id": "e2",
+      "type": "company",
+      "name": "Sable Ridge Advisory DMCC",
+      "reg_number": "DMCC-500991",
+      "jurisdiction": "ae_du",
+      "country": "ae",
+      "source_url": "https://example.com/fixture/registry/sable",
+      "source": "claude_research"
+    },
+    {
+      "id": "e3",
+      "type": "person",
+      "name": "James Okoro",
+      "birth_date": "1980",
+      "country": "gb",
+      "source_url": "https://example.com/fixture/registry/sable",
+      "source": "claude_research"
+    }
+  ],
+  "relationships": [
+    {
+      "source": "e2",
+      "target": "e1",
+      "type": "shareholder_of",
+      "share_pct": 15,
+      "source_url": "https://example.com/fixture/registry/falcon",
+      "origin": "claude_research"
+    },
+    {
+      "source": "e3",
+      "target": "e2",
+      "type": "directs",
+      "role": "Director",
+      "source_url": "https://example.com/fixture/registry/sable",
+      "origin": "claude_research"
+    }
+  ],
+  "adverse_media": [
+    {
+      "category": "money laundering",
+      "severity": "medium",
+      "date": "2025-03-14",
+      "outlet": "Example Gulf Daily",
+      "url": "https://example.com/fixture/news/1",
+      "quote": "Regulators opened an investigation into transfers routed through the company.",
+      "match_confidence": 0.9,
+      "legal_status": "investigation"
+    },
+    {
+      "category": "fraud",
+      "severity": "low",
+      "date": "2023-06-02",
+      "outlet": "Example Business Wire",
+      "url": "https://example.com/fixture/news/2",
+      "quote": "A former client alleged misrepresentation in a supply contract.",
+      "match_confidence": "medium",
+      "legal_status": "allegation"
+    },
+    {
+      "category": "fraud",
+      "severity": "low",
+      "date": "2021-01-20",
+      "outlet": "Example Courts Review",
+      "url": "https://example.com/fixture/news/3",
+      "quote": "The court acquitted the company of all charges.",
+      "match_confidence": 0.85,
+      "legal_status": "acquittal"
+    }
+  ],
+  "other_findings": [
+    {
+      "title": "Registered agent change",
+      "detail": "Registered agent changed twice in 2024.",
+      "url": "https://example.com/fixture/registry/falcon"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://example.com/fixture/registry/falcon",
+      "title": "Fixture registry: Falcon",
+      "accessed_at": "2026-11-29T12:00:00Z"
+    },
+    {
+      "url": "https://example.com/fixture/registry/sable",
+      "title": "Fixture registry: Sable Ridge",
+      "accessed_at": "2026-11-29T12:00:00Z"
+    },
+    {
+      "url": "https://example.com/fixture/news/1",
+      "title": "Fixture news 1",
+      "accessed_at": "2026-11-29T12:00:00Z"
+    },
+    {
+      "url": "https://example.com/fixture/news/2",
+      "title": "Fixture news 2",
+      "accessed_at": "2026-11-29T12:00:00Z"
+    },
+    {
+      "url": "https://example.com/fixture/news/3",
+      "title": "Fixture news 3",
+      "accessed_at": "2026-11-29T12:00:00Z"
+    }
+  ],
+  "research_log": [
+    "\"Falcon Capital Holdings FZE\" DMCC",
+    "\"Falcon Capital\" money laundering",
+    "\"Falcon Capital\" fraud"
+  ],
+  "limitations": [
+    "TEST FIXTURE: invented data on example.com for pipeline testing only."
+  ],
+  "summary": "Test fixture. Falcon Capital Holdings FZE resolved by registration number; one investigation, one allegation and one acquittal reported."
+}
