@@ -8,3 +8,5 @@ venv/
 /data/
 *.json.gz
 .DS_Store
+# Research worker files: results and downloaded documents for each job.
+/research_runs/
