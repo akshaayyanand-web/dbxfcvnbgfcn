@@ -764,10 +764,11 @@ def test_batch_screen():
           len(batch_screen(["", "  ", "Viktor Branko"])) == 1)
 
 
-def test_db_persistence(tmp_path_str="/tmp/claude-0/-home-user-dbxfcvnbgfcn/c1a81b38-8897-5298-910e-b3b2bf0d638b/scratchpad/test_sanctionsplus.db"):
+def test_db_persistence():
     print("cases, watchlist and activity log persistence")
     import pathlib
-    db._DB_PATH = pathlib.Path(tmp_path_str)
+    import tempfile
+    db._DB_PATH = pathlib.Path(tempfile.gettempdir()) / "test_sanctionsplus.db"
     if db._DB_PATH.exists():
         db._DB_PATH.unlink()
     db.init()
