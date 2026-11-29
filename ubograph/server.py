@@ -2,6 +2,7 @@
 import json
 import re
 import secrets
+from functools import wraps
 
 from flask import Flask, Response, jsonify, redirect, request, send_from_directory
 
@@ -16,6 +17,7 @@ import package
 import pdf as pdf_renderer
 import reasons
 import reference
+import research
 import risk_rating
 from report import aca_briefing, build_report
 from search import batch_screen, run_search, screen_name
@@ -46,6 +48,8 @@ def _require_password():
         return None
     if request.path in _PUBLIC_PATHS or request.path.startswith(_PUBLIC_PREFIXES):
         return None
+    if request.path.startswith("/api/worker/"):
+        return None  # the research worker authenticates with X-Worker-Token instead
     auth = request.authorization
     if auth and auth.username == config.APP_USERNAME and \
             secrets.compare_digest(auth.password or "", config.APP_PASSWORD):
@@ -657,6 +661,252 @@ def api_activity():
     return jsonify({"activity": db.recent_activity()})
 
 
+# --------------------------------------------------------------------------
+# Claude research worker. A Claude Code session (CLAUDE.md, worker.py) polls
+# /api/worker/*; the app side queues jobs and merges results (research.py).
+# --------------------------------------------------------------------------
+
+_MAX_INPUT_BYTES = 10 * 1024 * 1024
+
+
+def _worker_route(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not config.WORKER_TOKEN:
+            return jsonify({"error": "Worker mode is off: WORKER_TOKEN is not set."}), 503
+        if not secrets.compare_digest(request.headers.get("X-Worker-Token", ""), config.WORKER_TOKEN):
+            return jsonify({"error": "Invalid or missing X-Worker-Token."}), 401
+        research.touch_worker()
+        return view(*args, **kwargs)
+    return wrapper
+
+
+def _public_job(job: dict) -> dict:
+    """A job without its (possibly large) result, for lists and polling."""
+    out = {k: v for k, v in job.items() if k != "result"}
+    if job.get("result"):
+        out["item_count"] = len(research.review_items(job["result"]))
+    return out
+
+
+@app.get("/api/worker/jobs")
+@_worker_route
+def api_worker_jobs():
+    return jsonify({
+        "jobs": [_public_job(j) for j in db.list_research_jobs(status="queued")],
+        "settings": research.get_settings(),
+        "rules": research.RULES,
+    })
+
+
+@app.post("/api/worker/jobs/<int:job_id>/claim")
+@_worker_route
+def api_worker_claim(job_id):
+    if not db.claim_research_job(job_id):
+        job = db.get_research_job(job_id)
+        return jsonify({"error": f"Job #{job_id} is not queued"
+                        + (f" (status: {job['status']})" if job else " (no such job)")}), 409
+    job = db.get_research_job(job_id)
+    return jsonify({**_public_job(job), "settings": research.get_settings(), "rules": research.RULES})
+
+
+@app.get("/api/worker/jobs/<int:job_id>/input")
+@_worker_route
+def api_worker_input(job_id):
+    upload = db.get_research_input(job_id)
+    if not upload:
+        return jsonify({"error": "This job has no uploaded document."}), 404
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", upload["name"])
+    return app.response_class(upload["data"], mimetype=upload["mime"] or "application/octet-stream",
+                              headers={"Content-Disposition": f'attachment; filename="{safe}"'})
+
+
+@app.post("/api/worker/jobs/<int:job_id>/complete")
+@_worker_route
+def api_worker_complete(job_id):
+    body = request.get_json(silent=True)
+    result = body.get("result", body) if isinstance(body, dict) else body
+    errors = research.validate_result(result)
+    if errors:
+        return jsonify({"error": "The result does not match the schema.", "problems": errors}), 422
+    if not db.complete_research_job(job_id, result):
+        return jsonify({"error": f"Job #{job_id} is not being researched; claim it first."}), 409
+    return jsonify({"ok": True, "items_to_review": len(research.review_items(result))})
+
+
+@app.post("/api/worker/jobs/<int:job_id>/fail")
+@_worker_route
+def api_worker_fail(job_id):
+    reason = ((request.get_json(silent=True) or {}).get("reason") or "").strip()
+    if not reason:
+        return jsonify({"error": "A reason is required."}), 400
+    if not db.fail_research_job(job_id, reason[:500]):
+        return jsonify({"error": f"Job #{job_id} is not queued or being researched."}), 409
+    return jsonify({"ok": True})
+
+
+def _can_manage_token() -> bool:
+    """Only on the machine itself, or behind the app password: the live site
+    is public, and a leaked token lets anyone post research results."""
+    return bool(config.APP_PASSWORD) or (
+        not config.ON_RENDER and request.remote_addr in ("127.0.0.1", "::1"))
+
+
+@app.get("/api/research/status")
+def api_research_status():
+    status = research.worker_status(bool(config.WORKER_TOKEN))
+    jobs = db.list_research_jobs()
+    status["queued"] = sum(1 for j in jobs if j["status"] == "queued")
+    status["researching"] = sum(1 for j in jobs if j["status"] == "researching")
+    return jsonify(status)
+
+
+@app.get("/api/research/settings")
+def api_research_settings():
+    return jsonify({
+        "settings": research.get_settings(),
+        "source_options": [{"key": k, "label": label} for k, label in research.SOURCE_OPTIONS],
+        "depths": list(research.DEPTHS),
+        "token_configured": bool(config.WORKER_TOKEN),
+        "can_manage_token": _can_manage_token(),
+        "on_render": config.ON_RENDER,
+        "rules": research.RULES,
+    })
+
+
+@app.post("/api/research/settings")
+def api_research_settings_save():
+    settings, error = research.clean_settings(request.get_json(silent=True) or {})
+    if error:
+        return jsonify({"error": error}), 400
+    db.kv_set("research_settings", settings)
+    db.log_activity("research_settings_saved", settings["depth"])
+    return jsonify({"settings": settings})
+
+
+@app.get("/api/research/token")
+def api_research_token():
+    if not _can_manage_token():
+        return jsonify({"error": "The worker token can only be viewed on the machine running the app."}), 403
+    return jsonify({"token": config.WORKER_TOKEN or None, "site_url": config.SITE_URL})
+
+
+@app.post("/api/research/token/regenerate")
+def api_research_token_regenerate():
+    if config.ON_RENDER:
+        return jsonify({"error": "On Render, set WORKER_TOKEN in the dashboard's Environment tab."}), 400
+    if not _can_manage_token():
+        return jsonify({"error": "The worker token can only be changed on the machine running the app."}), 403
+    config.set_worker_token(secrets.token_urlsafe(32))
+    db.log_activity("worker_token_regenerated", "")
+    return jsonify({"token": config.WORKER_TOKEN})
+
+
+@app.post("/api/research")
+def api_research_create():
+    """Queue a research job. JSON, or multipart with an optional "file" (the
+    uploaded purchase order / onboarding document) the worker can download."""
+    body = request.form.to_dict() if request.files or request.form else (request.get_json(silent=True) or {})
+    name = (body.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": "A name is required."}), 400
+    settings = research.get_settings()
+    depth = body.get("depth") if body.get("depth") in research.DEPTHS else settings["depth"]
+    entity_type = body.get("entity_type") if body.get("entity_type") in ("person", "company") else "any"
+    clean = lambda key: (str(body.get(key) or "").strip() or None)  # noqa: E731
+    aliases = body.get("aliases") or []
+    if isinstance(aliases, str):
+        aliases = [a.strip() for a in aliases.split(",") if a.strip()]
+    subject = {
+        "name": name, "type": entity_type, "aliases": aliases,
+        "birth_date": clean("birth_date"), "nationality": clean("nationality"),
+        "country": clean("country") or clean("jurisdiction"),
+        "identifiers": {k: v for k, v in {
+            "registration_number": clean("reg_number"), "passport_number": clean("passport_number"),
+            "national_id_number": clean("national_id_number"),
+        }.items() if v},
+    }
+    upload = request.files.get("file")
+    input_name = input_mime = input_blob = None
+    if upload and upload.filename:
+        input_blob = upload.read(_MAX_INPUT_BYTES + 1)
+        if len(input_blob) > _MAX_INPUT_BYTES:
+            return jsonify({"error": "That document is over 10 MB."}), 400
+        input_name, input_mime = upload.filename, upload.mimetype
+        try:
+            subject["document_text"] = intake.extract_text(upload.filename, input_blob)[:20000]
+        except Exception:
+            subject["document_text"] = None
+    try:
+        hops = max(1, min(4, int(body.get("hops") or 3)))
+    except (TypeError, ValueError):
+        hops = 3
+    query = {"name": name, "entity_type": entity_type, "nationality": clean("nationality"),
+             "birth_date": clean("birth_date"), "reg_number": clean("reg_number"),
+             "jurisdiction": clean("jurisdiction"), "hops": hops}
+    case_id = int(body["case_id"]) if str(body.get("case_id") or "").isdigit() else None
+    job_id = db.create_research_job(subject, query, depth=depth, case_id=case_id,
+                                    input_name=input_name, input_mime=input_mime, input_blob=input_blob)
+    return jsonify(_public_job(db.get_research_job(job_id)))
+
+
+@app.get("/api/research")
+def api_research_list():
+    return jsonify({"jobs": [_public_job(j) for j in db.list_research_jobs()]})
+
+
+@app.get("/api/research/<int:job_id>")
+def api_research_get(job_id):
+    job = db.get_research_job(job_id)
+    if not job:
+        return jsonify({"error": "No such research job."}), 404
+    return jsonify(_public_job(job))
+
+
+@app.post("/api/research/<int:job_id>/retry")
+def api_research_retry(job_id):
+    if not db.retry_research_job(job_id):
+        return jsonify({"error": "Only a failed job can be retried."}), 409
+    return jsonify(_public_job(db.get_research_job(job_id)))
+
+
+@app.post("/api/research/<int:job_id>/review")
+def api_research_review(job_id):
+    body = request.get_json(silent=True) or {}
+    job = db.get_research_job(job_id)
+    if not job or job["status"] != "completed":
+        return jsonify({"error": "Only a completed research job can be reviewed."}), 409
+    decision, item_key = body.get("decision"), body.get("item_key")
+    if decision not in research.DECISIONS:
+        return jsonify({"error": "decision must be confirmed or dismissed."}), 400
+    if not research.is_review_key(job["result"], item_key):
+        return jsonify({"error": f"No finding {item_key!r} in this job."}), 400
+    db.save_research_review(job_id, item_key, decision, (body.get("reviewer") or "").strip()[:120])
+    return jsonify({"ok": True, "reviews": db.research_reviews(job_id)})
+
+
+@app.route("/api/research/<int:job_id>/payload", methods=["GET", "POST"])
+def api_research_payload(job_id):
+    """The job's search re-run with the research merged in — the same payload
+    shape as /api/search, so every view and document works on it unchanged."""
+    job = db.get_research_job(job_id)
+    if not job:
+        return jsonify({"error": "No such research job."}), 404
+    if job["status"] != "completed":
+        return jsonify({"error": f"Research is {job['status']}, not completed."}), 409
+    query = job["query"] or {}
+    payload = run_search(
+        name=query.get("name") or job["subject"].get("name", ""),
+        entity_type=query.get("entity_type") or "any",
+        nationality=query.get("nationality"), birth_date=query.get("birth_date"),
+        reg_number=query.get("reg_number"), jurisdiction=query.get("jurisdiction"),
+        hops=query.get("hops") or 3, research_job=job,
+    )
+    if payload.get("error"):
+        return jsonify(payload), 400
+    return jsonify(payload)
+
+
 @app.get("/healthz")
 def healthz():
     """Liveness probe for hosting platforms (and a cheap way to warm a cold start)."""
@@ -671,5 +921,8 @@ if __name__ == "__main__":
     print("  Adverse media : structured keyword search (always on, no key needed)")
     if status["demo_mode"]:
         print("  No keys found — serving synthetic demo data.")
+    if config.ensure_worker_token():
+        print("  Research worker: new WORKER_TOKEN saved to .env")
+    print(f"  Research worker: {'ready for Claude' if config.WORKER_TOKEN else 'off (no WORKER_TOKEN)'}")
     print(f"\n  http://localhost:{config.PORT}\n")
     app.run(host="0.0.0.0", port=config.PORT, debug=False)
