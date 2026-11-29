@@ -42,6 +42,44 @@ APP_USERNAME = os.environ.get("APP_USERNAME", "sanctionsplus").strip()
 HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", "30"))
 PORT = int(os.environ.get("PORT", "5000"))
 
+# Claude research worker (see research.py, worker.py, CLAUDE.md). The worker
+# authenticates with this token; with no token, the worker routes stay off.
+WORKER_TOKEN = os.environ.get("WORKER_TOKEN", "").strip()
+# Where worker.py sends its requests — localhost by default, or the deploy.
+SITE_URL = os.environ.get("SITE_URL", f"http://localhost:{PORT}").rstrip("/")
+# Render sets RENDER=true. Its filesystem is wiped on redeploy, so a token
+# generated there would silently change; it must come from the dashboard.
+ON_RENDER = bool(os.environ.get("RENDER"))
+
+
+def set_env_value(key: str, value: str, path: Path = _ENV_PATH) -> None:
+    """Write KEY=value into .env, replacing an existing line or appending one."""
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    for i, raw in enumerate(lines):
+        if raw.split("=", 1)[0].strip() == key:
+            lines[i] = f"{key}={value}"
+            break
+    else:
+        lines.append(f"{key}={value}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.environ[key] = value
+
+
+def set_worker_token(token: str) -> None:
+    global WORKER_TOKEN
+    set_env_value("WORKER_TOKEN", token)
+    WORKER_TOKEN = token
+
+
+def ensure_worker_token() -> bool:
+    """Generate and save a worker token on first local run. Returns True when
+    one was created. Never on Render, where it must be set in the dashboard."""
+    if WORKER_TOKEN or ON_RENDER:
+        return False
+    import secrets
+    set_worker_token(secrets.token_urlsafe(32))
+    return True
+
 # Jurisdictions that raise a flag during legal due diligence. Not an accusation:
 # a hit means "ask where the money is actually from", not "this is laundering".
 HIGH_RISK_JURISDICTIONS = {
@@ -75,7 +113,7 @@ def redact(text: str) -> str:
     """
     if not text:
         return ""
-    for secret in (OPENCORPORATES_API_TOKEN, OPENSANCTIONS_API_KEY):
+    for secret in (OPENCORPORATES_API_TOKEN, OPENSANCTIONS_API_KEY, WORKER_TOKEN):
         if secret and len(secret) >= 6:
             text = text.replace(secret, "***redacted***")
     return text

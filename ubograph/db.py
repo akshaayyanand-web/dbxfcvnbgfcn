@@ -66,6 +66,34 @@ def init() -> None:
             case_ref TEXT NOT NULL DEFAULT '',
             created_at REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS research_jobs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER,
+            subject TEXT NOT NULL,
+            query TEXT NOT NULL DEFAULT '{}',
+            depth TEXT NOT NULL DEFAULT 'standard',
+            status TEXT NOT NULL DEFAULT 'queued',
+            result TEXT,
+            error TEXT,
+            input_name TEXT,
+            input_mime TEXT,
+            input_blob BLOB,
+            created_at REAL NOT NULL,
+            claimed_at REAL,
+            completed_at REAL
+        );
+        CREATE TABLE IF NOT EXISTS research_reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id INTEGER NOT NULL,
+            item_key TEXT NOT NULL,
+            decision TEXT NOT NULL,
+            reviewer TEXT NOT NULL DEFAULT '',
+            decided_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS kv (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
     """)
     conn.commit()
     conn.close()
@@ -249,6 +277,176 @@ def list_adverse_media_reviews(name: str) -> list:
         d["classifications"] = json.loads(d["classifications"] or "[]")
         out.append(d)
     return out
+
+
+# --- key/value (research settings, worker heartbeat) ----------------------
+
+def kv_get(key: str, default=None):
+    conn = _connect()
+    row = conn.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
+    conn.close()
+    return json.loads(row["value"]) if row else default
+
+
+def kv_set(key: str, value) -> None:
+    conn = _connect()
+    conn.execute("INSERT INTO kv (key, value) VALUES (?, ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, json.dumps(value)))
+    conn.commit()
+    conn.close()
+
+
+# --- research jobs ------------------------------------------------------
+
+JOB_TIMEOUT_SECONDS = 24 * 60 * 60
+_JOB_COLUMNS = ("id, case_id, subject, query, depth, status, result, error, input_name, "
+                "input_mime, created_at, claimed_at, completed_at")
+
+
+def _job_row(row) -> dict:
+    job = dict(row)
+    job["subject"] = json.loads(job["subject"] or "{}")
+    job["query"] = json.loads(job["query"] or "{}")
+    job["result"] = json.loads(job["result"]) if job.get("result") else None
+    job["has_input"] = bool(job.get("input_name"))
+    return job
+
+
+def create_research_job(subject: dict, query: dict, depth: str = "standard",
+                        case_id: Optional[int] = None, input_name: str = None,
+                        input_mime: str = None, input_blob: bytes = None) -> int:
+    conn = _connect()
+    cur = conn.execute(
+        "INSERT INTO research_jobs (case_id, subject, query, depth, status, input_name, "
+        "input_mime, input_blob, created_at) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?)",
+        (case_id, json.dumps(subject), json.dumps(query), depth, input_name, input_mime,
+         input_blob, time.time()),
+    )
+    conn.commit()
+    job_id = cur.lastrowid
+    conn.close()
+    log_activity("research_queued", f"#{job_id} {subject.get('name', '')} ({depth})")
+    return job_id
+
+
+def expire_research_jobs(now: Optional[float] = None) -> int:
+    """Fail jobs nobody picked up within 24 hours, and jobs claimed more than
+    24 hours ago that never finished, so neither sits in the queue forever."""
+    cutoff = (now or time.time()) - JOB_TIMEOUT_SECONDS
+    conn = _connect()
+    queued = conn.execute(
+        "UPDATE research_jobs SET status = 'failed', error = 'Researcher offline', "
+        "completed_at = ? WHERE status = 'queued' AND created_at < ?", (time.time(), cutoff)).rowcount
+    stuck = conn.execute(
+        "UPDATE research_jobs SET status = 'failed', "
+        "error = 'Researcher stopped before finishing', completed_at = ? "
+        "WHERE status = 'researching' AND claimed_at < ?", (time.time(), cutoff)).rowcount
+    conn.commit()
+    conn.close()
+    return queued + stuck
+
+
+def list_research_jobs(status: Optional[str] = None, limit: int = 100) -> list:
+    expire_research_jobs()
+    conn = _connect()
+    if status:
+        rows = conn.execute(f"SELECT {_JOB_COLUMNS} FROM research_jobs WHERE status = ? "
+                            "ORDER BY created_at ASC LIMIT ?", (status, limit)).fetchall()
+    else:
+        rows = conn.execute(f"SELECT {_JOB_COLUMNS} FROM research_jobs "
+                            "ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+    conn.close()
+    return [_job_row(r) for r in rows]
+
+
+def get_research_job(job_id: int) -> Optional[dict]:
+    expire_research_jobs()
+    conn = _connect()
+    row = conn.execute(f"SELECT {_JOB_COLUMNS} FROM research_jobs WHERE id = ?", (job_id,)).fetchone()
+    conn.close()
+    return _job_row(row) if row else None
+
+
+def get_research_input(job_id: int) -> Optional[dict]:
+    conn = _connect()
+    row = conn.execute("SELECT input_name, input_mime, input_blob FROM research_jobs WHERE id = ?",
+                       (job_id,)).fetchone()
+    conn.close()
+    if not row or not row["input_name"]:
+        return None
+    return {"name": row["input_name"], "mime": row["input_mime"], "data": row["input_blob"]}
+
+
+def claim_research_job(job_id: int) -> bool:
+    conn = _connect()
+    cur = conn.execute("UPDATE research_jobs SET status = 'researching', claimed_at = ? "
+                       "WHERE id = ? AND status = 'queued'", (time.time(), job_id))
+    conn.commit()
+    claimed = cur.rowcount > 0
+    conn.close()
+    if claimed:
+        log_activity("research_claimed", f"#{job_id}")
+    return claimed
+
+
+def complete_research_job(job_id: int, result: dict) -> bool:
+    conn = _connect()
+    cur = conn.execute("UPDATE research_jobs SET status = 'completed', result = ?, error = NULL, "
+                       "completed_at = ? WHERE id = ? AND status = 'researching'",
+                       (json.dumps(result), time.time(), job_id))
+    conn.commit()
+    done = cur.rowcount > 0
+    conn.close()
+    if done:
+        log_activity("research_completed", f"#{job_id}")
+    return done
+
+
+def fail_research_job(job_id: int, reason: str) -> bool:
+    conn = _connect()
+    cur = conn.execute("UPDATE research_jobs SET status = 'failed', error = ?, completed_at = ? "
+                       "WHERE id = ? AND status IN ('queued', 'researching')",
+                       (reason, time.time(), job_id))
+    conn.commit()
+    failed = cur.rowcount > 0
+    conn.close()
+    if failed:
+        log_activity("research_failed", f"#{job_id}: {reason}")
+    return failed
+
+
+def retry_research_job(job_id: int) -> bool:
+    conn = _connect()
+    cur = conn.execute("UPDATE research_jobs SET status = 'queued', error = NULL, result = NULL, "
+                       "created_at = ?, claimed_at = NULL, completed_at = NULL "
+                       "WHERE id = ? AND status = 'failed'", (time.time(), job_id))
+    conn.commit()
+    retried = cur.rowcount > 0
+    conn.close()
+    if retried:
+        log_activity("research_retried", f"#{job_id}")
+    return retried
+
+
+def save_research_review(job_id: int, item_key: str, decision: str, reviewer: str = "") -> None:
+    """A new row per decision, never an overwrite: the trail shows every change."""
+    conn = _connect()
+    conn.execute("INSERT INTO research_reviews (job_id, item_key, decision, reviewer, decided_at) "
+                 "VALUES (?, ?, ?, ?, ?)", (job_id, item_key, decision, reviewer, time.time()))
+    conn.commit()
+    conn.close()
+    log_activity(f"research_finding_{decision}",
+                 f"#{job_id} {item_key} by {reviewer or 'unnamed reviewer'}")
+
+
+def research_reviews(job_id: int) -> dict:
+    """Latest decision per item: {item_key: {decision, reviewer, decided_at}}."""
+    conn = _connect()
+    rows = conn.execute("SELECT item_key, decision, reviewer, decided_at FROM research_reviews "
+                        "WHERE job_id = ? ORDER BY decided_at ASC, id ASC", (job_id,)).fetchall()
+    conn.close()
+    return {r["item_key"]: {"decision": r["decision"], "reviewer": r["reviewer"],
+                            "decided_at": r["decided_at"]} for r in rows}
 
 
 def delete_watch(watch_id: int) -> bool:

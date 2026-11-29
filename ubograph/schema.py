@@ -119,6 +119,9 @@ class Node:
     source_urls: list = field(default_factory=list)
     aliases: set = field(default_factory=set)
     notes: list = field(default_factory=list)
+    # Human-confirmed adverse-media items from Claude research (research.py);
+    # read by graph.detect_adverse_media. Unconfirmed items never land here.
+    adverse_media: list = field(default_factory=list)
 
     @property
     def key_name(self) -> str:
@@ -138,6 +141,9 @@ class Node:
         for note in other.notes:
             if note not in self.notes:
                 self.notes.append(note)
+        for item in other.adverse_media:
+            if item not in self.adverse_media:
+                self.adverse_media.append(item)
         for attr in ("country", "birth_date", "reg_number", "jurisdiction", "status"):
             if not getattr(self, attr) and getattr(other, attr):
                 setattr(self, attr, getattr(other, attr))
@@ -145,7 +151,7 @@ class Node:
             self.type = other.type
 
     def to_dict(self) -> dict:
-        return {
+        data = {
             "id": self.id,
             "type": self.type,
             "name": self.name,
@@ -161,6 +167,9 @@ class Node:
             "aliases": sorted(self.aliases),
             "notes": self.notes,
         }
+        if self.adverse_media:
+            data["adverse_media"] = self.adverse_media
+        return data
 
 
 @dataclass
@@ -174,9 +183,10 @@ class Edge:
     confidence: float = 1.0
     start_date: Optional[str] = None
     end_date: Optional[str] = None
+    source_url: Optional[str] = None
 
     def to_dict(self) -> dict:
-        return {
+        data = {
             "source": self.source,
             "target": self.target,
             "type": self.type,
@@ -190,3 +200,6 @@ class Edge:
             # the same entity" — a lead to check, never an assertion.
             "asserted": self.type != POSSIBLY_SAME_AS,
         }
+        if self.source_url:
+            data["source_url"] = self.source_url
+        return data

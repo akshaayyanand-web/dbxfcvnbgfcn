@@ -368,9 +368,64 @@ def detect_layering_depth(graph: nx.MultiDiGraph, roots: List[str]) -> List[dict
     return findings
 
 
+# Convictions in these categories are the ones that rate High; matched as
+# substrings of the free-text category the researcher records.
+_SERIOUS_CATEGORIES = (
+    "launder", "fraud", "brib", "corrupt", "embezzl", "terror", "sanction",
+    "proliferation", "tax evasion", "financial crime", "market abuse", "insider",
+)
+LEGAL_STATUS_LABEL = {
+    "conviction": "conviction", "charge": "criminal charge", "investigation": "investigation",
+    "allegation": "allegation only", "settled": "settled, no finding of guilt",
+    "acquittal": "acquittal",
+}
+
+
+def adverse_media_severity(item: dict) -> Optional[str]:
+    """Severity for one confirmed adverse-media item, or None when it raises
+    no finding (an acquittal is listed in the briefing but never scored)."""
+    status = (item.get("legal_status") or "").lower()
+    category = (item.get("category") or "").lower()
+    if status == "conviction":
+        return "high" if any(word in category for word in _SERIOUS_CATEGORIES) else "medium"
+    if status in ("charge", "investigation"):
+        return "medium"
+    if status in ("allegation", "settled"):
+        return "low"
+    return None
+
+
+def detect_adverse_media(graph: nx.MultiDiGraph) -> List[dict]:
+    """Human-confirmed adverse-media items from Claude research (never
+    unreviewed ones; research.py only puts confirmed items on a node)."""
+    findings = []
+    for node_id, data in graph.nodes(data=True):
+        for item in data.get("adverse_media") or []:
+            severity = adverse_media_severity(item)
+            if not severity:
+                continue
+            status = LEGAL_STATUS_LABEL.get((item.get("legal_status") or "").lower(), "reported")
+            when = f", {item['date']}" if item.get("date") else ""
+            findings.append({
+                "kind": "adverse_media",
+                "severity": severity,
+                "title": f"Adverse media: {item.get('category') or 'unspecified'} ({status})",
+                "detail": (
+                    f"{item.get('outlet') or 'A source'}{when} reports a {status} concerning "
+                    f"{data.get('name', node_id)}. Confirmed as relating to this subject by a "
+                    "human reviewer. A lead for enhanced due diligence, not a finding of guilt."
+                ),
+                "source_url": item.get("url"),
+                "nodes": [node_id],
+                "edges": [],
+            })
+    return findings
+
+
 def run_detectors(graph: nx.MultiDiGraph, roots: Optional[List[str]] = None) -> List[dict]:
     findings: List[dict] = []
     findings += detect_sanctions_and_peps(graph)
+    findings += detect_adverse_media(graph)
     findings += detect_circular_ownership(graph)
     findings += detect_nominee_hubs(graph)
     findings += detect_shared_addresses(graph)
