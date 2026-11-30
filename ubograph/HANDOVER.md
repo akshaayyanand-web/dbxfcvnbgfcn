@@ -11,7 +11,7 @@ them, and what's unfinished.
 | --- | --- |
 | Repository | https://github.com/akshaayyanand-web/dbxfcvnbgfcn |
 | **Latest work: use this branch** | `claude/research-worker`: everything below plus the Claude research worker and the artifact build. Not merged anywhere, not deployed, no PR yet. |
-| What Render deploys | `claude/gnn-shell-company-detection-hukucy` (9 commits behind `claude/research-worker`, nothing the other lacks) |
+| What Render deploys | `claude/gnn-shell-company-detection-hukucy` (behind `claude/research-worker`, and has nothing that branch lacks) |
 | Pull request | #4, `claude/gnn-shell-company-detection-hukucy` into the default branch, open, not merged |
 | Repo default branch | `claude/install-video-skill-mlmtsw` (holds only a `.claude` folder; there is no `main`) |
 | App folder | `ubograph/` (Render's `rootDir`) |
