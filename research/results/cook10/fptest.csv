@@ -1,0 +1,25 @@
+rule,cost,exit,trades,per_day,win,avgR,avgR_y1,t_y1,avgR_y2,t_y2,beats_random
+A1 heavy selling absorbed,0.02% (futures),2R,931,1.28,37.0,-0.151,-0.179,-2.66,-0.125,-1.93,100.0
+A1 heavy selling absorbed,0.02% (futures),time 2h,909,1.25,24.0,-0.005,0.008,0.06,-0.017,-0.13,100.0
+A1 heavy selling absorbed,0.09% (The5ers CFD),2R,931,1.28,33.0,-1.039,-1.131,-15.65,-0.954,-13.64,
+A1 heavy selling absorbed,0.09% (The5ers CFD),time 2h,909,1.25,22.0,-0.894,-0.941,-6.74,-0.849,-6.49,
+A2 delta divergence,0.02% (futures),2R,2616,3.59,35.0,-0.15,-0.101,-2.67,-0.193,-5.61,10.0
+A2 delta divergence,0.02% (futures),time 2h,2501,3.43,29.0,-0.124,-0.077,-1.36,-0.166,-3.31,20.0
+A2 delta divergence,0.09% (The5ers CFD),2R,2616,3.59,33.0,-0.548,-0.51,-13.16,-0.582,-16.27,
+A2 delta divergence,0.09% (The5ers CFD),time 2h,2501,3.43,26.0,-0.521,-0.485,-8.51,-0.554,-10.88,
+A3 bid imbalance absorbed,0.02% (futures),2R,1196,1.64,36.0,-0.105,-0.082,-1.48,-0.129,-2.43,90.0
+A3 bid imbalance absorbed,0.02% (futures),time 2h,1175,1.61,30.0,-0.08,-0.028,-0.33,-0.132,-1.99,10.0
+A3 bid imbalance absorbed,0.09% (The5ers CFD),2R,1196,1.64,34.0,-0.478,-0.475,-8.28,-0.48,-8.74,
+A3 bid imbalance absorbed,0.09% (The5ers CFD),time 2h,1175,1.61,28.0,-0.452,-0.42,-4.98,-0.484,-7.14,
+A4 A1 at previous-day low/high,0.02% (futures),2R,13,,,,,,,,
+A4 A1 at previous-day low/high,0.02% (futures),time 2h,13,,,,,,,,
+A4 A1 at previous-day low/high,0.09% (The5ers CFD),2R,13,,,,,,,,
+A4 A1 at previous-day low/high,0.09% (The5ers CFD),time 2h,13,,,,,,,,
+C0 control: new low + close upper half,0.02% (futures),2R,11186,15.34,36.0,-0.143,-0.151,-8.36,-0.135,-7.35,80.0
+C0 control: new low + close upper half,0.02% (futures),time 2h,9211,12.64,28.0,-0.067,-0.086,-2.61,-0.047,-1.41,100.0
+C0 control: new low + close upper half,0.09% (The5ers CFD),2R,11186,15.34,33.0,-0.668,-0.683,-35.51,-0.651,-33.07,
+C0 control: new low + close upper half,0.09% (The5ers CFD),time 2h,9211,12.64,25.0,-0.597,-0.625,-18.35,-0.568,-16.53,
+C1 control: C0 + high volume,0.02% (futures),2R,7412,10.17,35.0,-0.148,-0.141,-6.44,-0.154,-7.17,0.0
+C1 control: C0 + high volume,0.02% (futures),time 2h,6454,8.85,29.0,-0.084,-0.078,-2.18,-0.089,-2.64,70.0
+C1 control: C0 + high volume,0.09% (The5ers CFD),2R,7412,10.17,33.0,-0.553,-0.552,-24.27,-0.553,-24.78,
+C1 control: C0 + high volume,0.09% (The5ers CFD),time 2h,6454,8.85,27.0,-0.491,-0.492,-13.47,-0.491,-14.34,

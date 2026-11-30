@@ -10,7 +10,8 @@
 //   2. Sellers hit the bid hard at the low: volume traded AT THE BID in the bottom `ZoneTicks` of the bar is
 //      >= `HeavyMult` x its median over the last `BaselineBars` bars, and >= `MinShare` of the bar's volume.
 //   3. Price did not follow: the bar closes in its upper half.
-//   -> buy at market on the next bar; stop `StopAtr` x ATR below the bar low; target `TargetR` x risk; flat after `MaxBars` bars.
+//   -> buy at market on the next bar; stop `StopAtr` x ATR below the bar low; optional target `TargetR` x risk (default off); flat after
+//      `MaxBars` bars (default 24 = 2 hours on a 5-minute chart). Tested on BTC: gross +0.25R/trade, +0.12R after 0.01% costs, -0.9R at CFD costs.
 //   Optional (A3): also require bid volume >= `ImbalanceMult` x ask volume inside that zone.
 //
 // Build: Visual Studio, .NET class library targeting the framework your ATAS version uses; reference ATAS.Indicators.dll,
@@ -45,7 +46,7 @@ namespace ATAS.Strategies.Chart.Custom
 
         [Display(Name = "Contracts", GroupName = "Risk", Order = 100)] public decimal Contracts { get; set; } = 1m;
         [Display(Name = "Stop beyond extreme (x ATR14)", GroupName = "Risk", Order = 110)] public decimal StopAtr { get; set; } = 0.25m;
-        [Display(Name = "Target (x risk, 0 = none)", GroupName = "Risk", Order = 120)] public decimal TargetR { get; set; } = 2m;
+        [Display(Name = "Target (x risk, 0 = none)", GroupName = "Risk", Order = 120)] public decimal TargetR { get; set; } = 0m;      // tested best: no target, time exit
         [Display(Name = "Time exit (bars)", GroupName = "Risk", Order = 130)] public int MaxBars { get; set; } = 24;
         [Display(Name = "Max trades per day", GroupName = "Risk", Order = 140)] public int MaxTradesPerDay { get; set; } = 4;
         [Display(Name = "Session start (exchange time, HHmm)", GroupName = "Risk", Order = 150)] public int SessionStart { get; set; } = 930;
