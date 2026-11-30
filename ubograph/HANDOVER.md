@@ -1,88 +1,101 @@
 # Sanctions+ handover
 
-State of the project as of 29 November 2026, written when the work moved from a
-cloud Claude Code session to a local Windows machine. README.md has the full
-product and API reference; this file covers where things are, how to run them,
-and what's unfinished.
-
-## The live site is public on purpose
-
-The Render site has no password (`APP_PASSWORD` cleared on 17 November) and
-runs on real OpenSanctions/OpenCorporates keys, so anyone with the URL can
-search on your quota. That's deliberate for now. To lock it, set
-`APP_PASSWORD` in Render → sanctions-plus → Environment (username defaults to
-`sanctionsplus`).
+State of the project as of 30 November 2026, written when the work moved from a
+cloud Claude Code session to Claude Code on a Windows desktop. README.md has the
+full product and API reference; this file covers where things are, how to run
+them, and what's unfinished.
 
 ## Where the code is
 
 | | |
 | --- | --- |
 | Repository | https://github.com/akshaayyanand-web/dbxfcvnbgfcn |
-| Branch with all Sanctions+ work | `claude/gnn-shell-company-detection-hukucy` (what Render deploys) |
-| Claude research worker | `claude/research-worker`, branched from the above, not merged or deployed |
-| Pull request | #4, open, not merged |
+| **Latest work: use this branch** | `claude/research-worker`: everything below plus the Claude research worker and the artifact build. Not merged anywhere, not deployed, no PR yet. |
+| What Render deploys | `claude/gnn-shell-company-detection-hukucy` (9 commits behind `claude/research-worker`, nothing the other lacks) |
+| Pull request | #4, `claude/gnn-shell-company-detection-hukucy` into the default branch, open, not merged |
 | Repo default branch | `claude/install-video-skill-mlmtsw` (holds only a `.claude` folder; there is no `main`) |
 | App folder | `ubograph/` (Render's `rootDir`) |
 | Live site | https://sanctions-plus.onrender.com, presentation mode at `/app/?demo=1` |
-| Render service | `sanctions-plus` (srv-d9lh26u417fc73ct1sq0), auto-deploys from the branch above, Python 3.11.9 |
+| Render service | `sanctions-plus` (srv-d9lh26u417fc73ct1sq0), auto-deploys from the Render branch above, Python 3.11.9 |
+| Claude artifact version | https://claude.ai/artifact/DRjefFW1kd2C8dAq4rjy55 (private to the owner), built by `build_artifact.py` |
+| Proposal doc | https://claude.ai/artifact/4bpqBGB5tih8oyLYCtXmbv (Claude Docs) |
 
-Every push to that branch redeploys Render. Work on a new branch if you don't
-want that.
+Every push to the Render branch redeploys the live site. Merging
+`claude/research-worker` into it would deploy the research worker; on Render it
+stays switched off until `WORKER_TOKEN` is set in the dashboard.
+
+The live site is public on purpose: no password (`APP_PASSWORD` cleared on 17
+November) and real OpenSanctions/OpenCorporates keys, so anyone with the URL can
+search on your quota. To lock it, set `APP_PASSWORD` in Render → sanctions-plus
+→ Environment (username defaults to `sanctionsplus`).
 
 ## Architecture
 
 A Flask app (`server.py`) serves a static frontend and a JSON API. A search
 fans out to source adapters, which all emit one shared `Node`/`Edge` shape.
 The resolver merges records that are certainly the same entity and links ones
-that only look similar. NetworkX builds the graph, seven detectors score it,
+that only look similar. NetworkX builds the graph, eight detectors score it,
 and one report structure feeds the screen, every PDF and every export, so no
 document can disagree with what was screened. With no API keys it runs on a
 built-in synthetic network.
+
+The Claude research worker is one more source: the app queues a job, a Claude
+Code session on the same machine claims it with `worker.py`, researches the
+web following `CLAUDE.md`, and posts back a cited result that merges through the
+same resolver. Sanctions, PEP and adverse-media claims stay pending until a
+person confirms them; only then do they reach the score.
+
+The Claude artifact is the same frontend running inside claude.ai with no
+server: `artifact_src/shim.js` answers the API calls from data precomputed by
+the real Python code, and `artifact_src/claude.js` asks Claude (on the viewer's
+account) to read uploaded documents and answer questions about a report.
 
 ## Code map
 
 | Area | File(s) |
 | --- | --- |
-| API routes (40) and the password gate | `server.py` |
-| Settings and `.env` loading | `config.py` |
+| API routes (56) and the password gate | `server.py` |
+| Settings and `.env` loading, worker token | `config.py` |
 | Source adapters | `sources/opensanctions.py`, `sources/opencorporates.py`, `sources/demo.py` (synthetic data, invented names only), `sources/dossier.py` |
 | Search orchestration | `search.py` (`run_search`, `screen_name`, `batch_screen`) |
 | Entity resolution | `resolve.py`, `schema.py` |
-| Detectors, scoring, bands, UBOs | `graph.py`: `detect_*`, `run_detectors`, `score_nodes`, `risk_band`, `band_reason`, `find_ubos` |
+| Detectors, scoring, bands, UBOs | `graph.py`: `detect_*` (eight, incl. `detect_adverse_media`), `run_detectors`, `score_nodes`, `risk_band`, `band_reason`, `find_ubos` |
 | Per-entity report and ACA briefing | `report.py`: `build_report`, `auto_risk_assessment`, `aca_briefing` |
 | Documents | `pdf.py` (report and worksheet PDFs), `edd.py`, `goaml.py`, `package.py` (Download All ZIP), `reasons.py` |
 | Client risk worksheet | `risk_rating.py`, `frontend/data/client_risk_rubric.json` |
 | Document-upload intake | `intake.py` (labelled-line text parsing, .pdf/.txt only) |
-| Claude research worker | `research.py` (settings, result validation, merge), `worker.py` (CLI), `../CLAUDE.md` (playbook), routes under `/api/worker/*` and `/api/research/*` in `server.py`, tables in `db.py`, `detect_adverse_media` in `graph.py` |
+| Claude research worker | `research.py` (settings, result validation, merge), `worker.py` (CLI), `../CLAUDE.md` (playbook), `/api/worker/*` and `/api/research/*` in `server.py`, tables in `db.py`, spec in `RESEARCH_WORKER_SPEC.md` |
 | Adverse-media keyword search | `keywords.py` |
 | Country risk, ISO lists | `reference.py`, `frontend/data/` |
-| Cases, watchlist, activity log | `db.py` (SQLite at `ubograph/data/sanctionsplus.db`, git-ignored) |
+| Cases, watchlist, activity log, research jobs | `db.py` (SQLite at `ubograph/data/sanctionsplus.db`, git-ignored) |
 | Workspace UI | `frontend/app/index.html`, `app.js`, `styles.css` |
 | Public landing page | `frontend/landing.html`, `landing.css`, `landing.js` |
 | Presentation presets | `frontend/app/demo_payload_{falcon,sunak,sanjay}.json`, regenerated by `gen_demo_presets.py` |
-| Tests | `test_ubograph.py` (pytest or plain script), `test_dossier.py` (plain script only) |
+| Claude artifact build | `build_artifact.py`, `artifact_src/` (output `artifact_dist/`, git-ignored) |
+| Tests | `test_ubograph.py` (run as a script), `test_dossier.py` (script only); fixtures in `tests_fixtures/` are invented example.com data |
+| Windows launcher | `../Start Sanctions+.cmd` |
 
 ## Running it on Windows
 
-Use **Python 3.12** (`winget install Python.Python.3.12`). Every pinned package
-has a 3.12 wheel. Python 3.15 should also work now that `rapidfuzz` is pinned
-to 3.14.6, the first release with a 3.15 Windows wheel, but nothing here has
-been run on 3.15.
+Use **Python 3.12**. Your Python 3.15 uses the new install manager, so add 3.12
+beside it with `py install 3.12`. Every pinned package has a 3.12 wheel.
+Python 3.15 should also work now that `rapidfuzz` is pinned to 3.14.6 (the
+first release with a 3.15 Windows wheel), but nothing here has run on 3.15.
 
 ```powershell
 cd C:\Users\DELL\Desktop
 git clone https://github.com/akshaayyanand-web/dbxfcvnbgfcn.git sanctions-plus
 cd sanctions-plus
-git checkout claude/gnn-shell-company-detection-hukucy
+git checkout claude/research-worker
 ```
 
-After that, double-click **`Start Sanctions+.cmd`** in the `sanctions-plus`
-folder. It creates the virtual environment (Python 3.12 if installed, else the
-default `py`), installs requirements, creates `ubograph\.env` from the example
-if missing, starts the server and opens the browser. Close its window to stop
-the app. Windows Firewall may ask about Python on first run; "Private
-networks" is enough. The launcher was written in the cloud session and has
-not been run on Windows yet.
+Then double-click **`Start Sanctions+.cmd`** in the `sanctions-plus` folder. It
+creates the virtual environment (Python 3.12 if installed, else the default
+`py`), installs requirements, creates `ubograph\.env` from the example if
+missing, starts the server and opens http://localhost:5000/app/. The first run
+also writes a `WORKER_TOKEN` into `.env`. Close the window to stop the app.
+Windows Firewall may ask about Python on first run; "Private networks" is
+enough. The launcher hasn't been run on Windows yet.
 
 The same steps by hand:
 
@@ -94,48 +107,62 @@ Copy-Item .env.example .env      # then paste keys in, or leave blank for demo m
 .\.venv\Scripts\python server.py
 ```
 
-Then open http://localhost:5000 (landing page), http://localhost:5000/app/
-(workspace) or http://localhost:5000/app/?demo=1 (presentation mode). Leave the
-terminal open while you use it. If PowerShell blocks scripts, the commands
-above avoid `Activate.ps1` on purpose.
+Open http://localhost:5000 (landing page), http://localhost:5000/app/
+(workspace) or http://localhost:5000/app/?demo=1 (presentation mode). The
+commands avoid `Activate.ps1`, so PowerShell's script policy doesn't matter.
 
 Tests: `.\.venv\Scripts\python test_ubograph.py` and
 `.\.venv\Scripts\python test_dossier.py`. `setup.sh` is bash-only; ignore it on
-Windows. `gunicorn` installs on Windows but doesn't run there; it's only for
-Render.
+Windows. `gunicorn` installs on Windows but only runs on Render.
+
+**Claude researcher:** with the site running, open Claude Code in the
+`sanctions-plus` folder and say **start the screener**. The app's top bar then
+shows "Claude researcher online"; pick "Deep research by Claude" before
+pressing Screen.
+
+**Artifact:** `.\.venv\Scripts\python build_artifact.py` rebuilds
+`artifact_dist\`; republish it from Claude Code to the URL above (see the
+script's docstring).
 
 ## Not in git
 
 | Item | Action |
 | --- | --- |
-| `OPENSANCTIONS_API_KEY`, `OPENCORPORATES_API_TOKEN` | Copy from Render → Environment into `ubograph/.env` for live data. Leave blank for demo mode. |
-| `APP_PASSWORD`, `APP_USERNAME` | Skip locally (no gate when unset). |
+| `OPENSANCTIONS_API_KEY`, `OPENCORPORATES_API_TOKEN` | Copy from Render → Environment into `ubograph\.env` for live data. Leave blank for demo mode. |
+| `WORKER_TOKEN` | Skip: created on first local run. View or regenerate it on the Connectors page. |
+| `APP_PASSWORD`, `APP_USERNAME`, `SITE_URL` | Skip locally. `SITE_URL` only matters if `worker.py` should target the deploy instead of localhost. |
 | `MATCH_SCORE_THRESHOLD`, `HTTP_TIMEOUT`, `PORT`, base URLs | Skip; defaults are in `.env.example`. |
-| SQLite database (cases, watchlist, activity log) | Skip. Render's copy is wiped on every redeploy and idle spin-down, and there was no local one. |
-| Uploaded documents, generated PDFs/ZIPs | Skip. Nothing is stored; uploads are parsed in memory and documents are streamed. |
-| Render dashboard settings | Keep as they are. Blueprint values come from `render.yaml`; secrets live only in the dashboard. |
+| SQLite database (cases, watchlist, activity log, research jobs) | Skip. The cloud copy held only test data, and Render's copy is wiped on every redeploy and idle spin-down. |
+| `ubograph\research_runs\` | Skip: the worker's per-job working files. |
+| Uploaded documents, generated PDFs/ZIPs | Skip. Uploads are parsed in memory (research jobs keep theirs in the database); documents are streamed, never saved. |
+| `ubograph\artifact_dist\` | Skip: rebuild with `build_artifact.py`. |
+| Render dashboard | Keep as is. Blueprint values come from `render.yaml`; the API keys and the (empty) `APP_PASSWORD` live only there. |
+| Claude artifact and proposal doc | Nothing to copy: they live on claude.ai under your account. |
 
 ## Only on Render
 
-- The password gate is driven by the dashboard's `APP_PASSWORD` (currently empty).
+- The password gate, driven by the dashboard's `APP_PASSWORD` (currently empty).
 - Live OpenSanctions/OpenCorporates searches, until the keys are in your local `.env`.
 - Data loss on redeploy and on spin-down after about 15 minutes idle.
 
-Everything else, including `/app/?demo=1` and the satellite view, works the
-same locally. The satellite view and adverse-media links need internet access.
+Everything else, including `/app/?demo=1`, works the same locally. The live
+site runs the older branch, so it has no research worker. The satellite view
+and adverse-media links need internet access.
 
 ## Known issues
 
 - `test_dossier.py` calls `SystemExit` at import, so pytest can't collect it. Run it as a script.
-- `test_ubograph.py`'s `check()` only records failures, so pytest reports "passed" even when a check fails. Run it as a script (`python test_ubograph.py`), which exits non-zero on any failure.
+- `test_ubograph.py`'s `check()` only records failures, so pytest reports "passed" even when a check fails. Run it as a script, which exits non-zero on any failure.
 - The circular-ownership finding describes the same loop from a different starting company on different runs (set iteration follows the hash seed). Harmless, but a regenerated Falcon preset will diff.
-- Document intake reads `.pdf` and `.txt` only, with no OCR, and needs a labelled line such as `Buyer:` or `Counterparty:` (it falls back to the first capitalised line).
+- The Flask app's document intake reads `.pdf` and `.txt` only, with no OCR, and needs a labelled line such as `Buyer:`. The artifact version uses Claude instead and also reads photos.
 - The goAML export is not validated against the goAML XSD.
-- Cases and the audit trail don't survive a Render redeploy; a persistent database (e.g. Postgres) is needed for real use.
+- Cases, the audit trail and research jobs don't survive a Render redeploy; real use needs a persistent database (e.g. Postgres).
 
 ## Unfinished and next
 
-- **Claude research worker:** built on `claude/research-worker` from [RESEARCH_WORKER_SPEC.md](RESEARCH_WORKER_SPEC.md), without the Reelwright reference files (they were only on the laptop). Tested end to end with invented fixtures: browser queues a job, `worker.py` claims and completes it, findings are confirmed or dismissed, the score and documents follow. Still to do: the spec's real research runs, which need a Claude Code session with web access on the laptop. Deliberate departures from the spec: unconfirmed sanctions/PEP/adverse claims never reach the score; relationship provenance uses `origin` because `source` is the edge's from-entity; the MOU draft carries no findings (tipping-off risk). If the worker ever serves other users or runs unattended as a product backend, move it to the Anthropic API instead of a Claude subscription session.
+- **Research worker, real runs:** built and tested end to end with invented fixtures, but never run against the real web. Section 10 of `RESEARCH_WORKER_SPEC.md` is still to do on the laptop: the three demo cases, one real public company, and an ambiguous common name. It was built without the Reelwright reference files, which were only on the laptop. Deliberate departures from the spec: unconfirmed sanctions, PEP and adverse claims never reach the score; relationship provenance uses `origin` because `source` is the edge's from-entity; the MOU draft carries no findings (tipping-off risk). If the worker ever serves other users or runs unattended as a product backend, move it to the Anthropic API instead of a Claude subscription session.
+- **Artifact, first real use:** tested with a stand-in for Claude. Still unverified: Claude's actual answers and PDF reading under claude.ai's content policy (it loads pdf.js from cdnjs; a photo of the page is the fallback).
+- **Merge and deploy:** when the worker is proven, merge `claude/research-worker` into `claude/gnn-shell-company-detection-hukucy` (redeploys Render) and decide what happens to PR #4.
 - **Visual redesign:** a design brief (greeting header, full-width upload, animated generating state, risk ring, person photo or company map card) was written but not implemented.
 - **Offered, not built:** a photo-to-preset reveal for demos and a source-of-funds verification checklist.
-- **Rules that must carry over:** no real person in `sources/demo.py`; never attach a sanctions, crime or adverse finding to a real person's name in demo content (Rishi Sunak's preset shows PEP status only); canned demo text must never assert a score or band that the live calculation might contradict; SAR/STR drafts are always marked unfiled and need human approval.
+- **Rules that must carry over:** no real person in `sources/demo.py`; never attach a sanctions, crime or adverse finding to a real person's name in demo content (Rishi Sunak's preset shows PEP status only); canned demo text must never assert a score or band that the live calculation might contradict; SAR/STR drafts are always marked unfiled and need human approval; Claude in the artifact works only from page data and never screens a real person from memory.
