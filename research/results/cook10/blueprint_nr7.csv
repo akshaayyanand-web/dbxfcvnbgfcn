@@ -1,0 +1,5 @@
+nr7,costs,trades,per_yr,win,avgR,t,R_per_yr,maxDD_R,worst_streak,pos_years,by_market
+as written,futures,657,39.6,28,0.028,0.33,1.1,-52.3,19,7/17,NQ 182x -0.18; SPX 160x -0.15; USDJPY 158x +0.29; XAU 157x +0.18
+as written,CFD,657,39.6,27,-0.054,-0.66,-2.1,-69.1,19,6/17,NQ 182x -0.26; SPX 160x -0.27; USDJPY 158x +0.23; XAU 157x +0.12
+tested,futures,363,22.3,30,0.086,0.77,1.9,-47.4,14,8/17,NQ 87x +0.05; SPX 81x -0.17; USDJPY 97x +0.29; XAU 98x +0.13
+tested,CFD,363,22.3,29,0.007,0.06,0.1,-56.8,14,7/17,NQ 87x -0.04; SPX 81x -0.29; USDJPY 97x +0.23; XAU 98x +0.07
