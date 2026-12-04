@@ -1,0 +1,19 @@
+sym,test,trades,R@0.00%,t_gross,y1,y2,R@0.01%,R@0.02%,beats_random
+BTC,"M1 VPIN >= 95th pct -> follow bucket flow, 60m",1147,0.123,2.2,0.156,0.093,0.047,-0.029,95
+BTC,"M2 OFI z>=2 follow, Kyle lambda top third (illiquid)",1418,-0.003,-0.06,0.057,-0.074,-0.056,-0.108,50
+BTC,"M2 OFI z>=2 follow, Kyle lambda bottom third (liquid)",2308,0.026,0.69,0.115,-0.061,-0.028,-0.082,85
+BTC,"M3f trade-intensity burst z>=4 -> follow, 30m",4647,0.009,0.37,0.019,-0.0,-0.045,-0.099,0
+BTC,"M3r trade-intensity burst z>=4 -> fade, 30m",5387,0.068,3.28,0.068,0.069,0.014,-0.041,95
+BTC,"M4mr fade 2sd, ONLY when VR<0.9 (mean-reverting regime)",1470,-0.009,-0.22,-0.067,0.044,-0.055,-0.1,15
+BTC,M4mr control: fade 2sd always,3152,-0.006,-0.21,-0.037,0.025,-0.049,-0.092,40
+BTC,"M4tr follow 20-bar breakout, ONLY when VR>1.1 (trending regime)",599,0.06,0.81,0.079,0.041,0.019,-0.022,95
+BTC,M4tr control: follow breakouts always,3576,-0.012,-0.38,-0.005,-0.019,-0.055,-0.097,15
+ETH,"M1 VPIN >= 95th pct -> follow bucket flow, 60m",1106,0.138,2.65,0.154,0.125,0.094,0.05,95
+ETH,"M2 OFI z>=2 follow, Kyle lambda top third (illiquid)",1379,0.033,0.69,0.003,0.066,0.004,-0.025,45
+ETH,"M2 OFI z>=2 follow, Kyle lambda bottom third (liquid)",2208,0.05,1.36,0.039,0.062,0.019,-0.013,75
+ETH,"M3f trade-intensity burst z>=4 -> follow, 30m",4385,0.034,1.37,0.003,0.064,0.004,-0.027,70
+ETH,"M3r trade-intensity burst z>=4 -> fade, 30m",5362,0.009,0.48,0.023,-0.004,-0.021,-0.051,25
+ETH,"M4mr fade 2sd, ONLY when VR<0.9 (mean-reverting regime)",1330,-0.007,-0.16,-0.027,0.012,-0.036,-0.065,5
+ETH,M4mr control: fade 2sd always,3170,0.003,0.11,-0.055,0.062,-0.024,-0.051,0
+ETH,"M4tr follow 20-bar breakout, ONLY when VR>1.1 (trending regime)",633,-0.007,-0.1,-0.057,0.034,-0.031,-0.055,55
+ETH,M4tr control: follow breakouts always,3258,0.022,0.68,0.038,0.004,-0.004,-0.03,50

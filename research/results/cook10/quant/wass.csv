@@ -1,0 +1,11 @@
+sym,test,trades,R@0.00%,R@0.02%,R@0.09%,t,y1,y2,t_y2
+BTC,W1 regime -> direction learned in year 1 (judge y2 only),716,0.007,0.004,-0.008,0.51,0.009,0.005,0.26
+BTC,   baseline: always long,716,0.0,-0.003,-0.014,0.04,0.007,-0.006,-0.34
+BTC,W2 geodesic flow lam=1.0: sign of forecast mean,716,0.013,0.01,-0.001,1.03,0.007,0.019,1.06
+BTC,W2 geodesic flow lam=0.5: sign of forecast mean,716,0.011,0.008,-0.003,0.87,-0.0,0.022,1.24
+BTC,   baseline: naive momentum (sign of today's return),716,0.001,-0.002,-0.013,0.11,-0.013,0.015,0.81
+ETH,W1 regime -> direction learned in year 1 (judge y2 only),716,0.006,0.004,-0.003,0.4,0.018,-0.006,-0.28
+ETH,   baseline: always long,716,0.002,0.0,-0.007,0.16,0.011,-0.007,-0.31
+ETH,W2 geodesic flow lam=1.0: sign of forecast mean,716,0.015,0.013,0.005,1.12,0.018,0.011,0.66
+ETH,W2 geodesic flow lam=0.5: sign of forecast mean,716,0.005,0.003,-0.004,0.38,-0.001,0.01,0.6
+ETH,   baseline: naive momentum (sign of today's return),716,0.005,0.003,-0.004,0.35,-0.009,0.019,0.9
