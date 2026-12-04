@@ -1,0 +1,9 @@
+             days  range_vs_ATR  trendness  closed_outside_first_hour_pct
+bucket                                                                   
+lowest 20%    712         1.118      0.486                           68.0
+20-40%        639         0.939      0.479                           68.0
+40-60%        676         0.882      0.473                           63.0
+60-80%        700         0.848      0.468                           64.0
+highest 20%  1015         0.779      0.453                           61.0
+2011-2018: low-GEX days range 1.13 ATR, trendness 0.49, closed outside 1st hour 65% | high-GEX days 0.78 ATR, 0.44, 59%
+2019-2026: low-GEX days range 1.11 ATR, trendness 0.48, closed outside 1st hour 71% | high-GEX days 0.78 ATR, 0.46, 62%
