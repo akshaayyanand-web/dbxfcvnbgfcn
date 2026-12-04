@@ -4,12 +4,12 @@ What changed from the pack that failed live:
   - Removed: Open_Fade_1m and NQ_Open_Fade_1m (thin edge; lost $400 in 3 live days), and the 4 add-ons that failed an anti-cheat test
     (NQ_Dip_1h, NQ_Opening_Range_30, Noise_Band_NQ_1m, BTC_Jump_15m).
   - Kept: the other 19 original EAs + the 2 add-ons that passed every anti-cheat test (BTC_Dip_1h, Gold_Dip_4h).
-  - RISK: every EA has InpRiskMultiplier = 0.55 (0.55 x the old presets that failed live at 1.Backtest 2020-2026, The5ers rules (research/results/cook10/combine21b.csv):
+  - RISK: every EA has InpRiskMultiplier = 0.55 (0.55 x the old presets that failed live at 1.0). DO NOT RAISE IT.
+
+Backtest 2020-2026, The5ers rules (research/results/cook10/combine21b.csv):
   max drawdown -8.1% | worst day -3.9% | ~60% per year | passed High Stakes from every start, median ~94 days.
   If the live edge is only half the backtest: max drawdown -15%, ~24% of attempts fail.
   (0.6x would give -8.9% but a worst day of -4.3%, too close to the 5% daily limit.)
-
- drawdown under 10%.
 
 !! MINIMUM-LOT WARNING ($10K account) !!
   At 0.55x some trades risk only $8-$25. A gold stop of 1-2 ATR on one minimum lot (0.01 lot = 1 oz) already risks ~$15-$80, so
