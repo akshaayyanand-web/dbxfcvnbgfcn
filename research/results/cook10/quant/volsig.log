@@ -1,0 +1,20 @@
+SABR daily fits: 663 2024-11-22 -> 2026-12-04
+           atm      rho       nu      err         n
+count  663.000  663.000  663.000  663.000   663.000
+mean     0.411   -0.218    2.501    0.012  1579.985
+std      0.075    0.128    0.409    0.006  1237.182
+min      0.273   -0.578    1.700    0.001    23.000
+25%      0.346   -0.319    2.189    0.008   729.500
+50%      0.397   -0.224    2.471    0.011  1248.000
+75%      0.471   -0.115    2.785    0.014  2018.500
+max      0.657    0.064    4.200    0.048  8438.000
+                                                        test hold  trades  R@0.00%  R@0.02%  R@0.09%     t     y1     y2  n_y1  beats_random
+V1 variance risk premium (DVOL - RV7) z>=1 long / <=-1 short   1d     163    0.047    0.044    0.033  1.55  0.023  0.073    86            95
+    V2 SABR skew contrarian (rho z<=-1.5 long / >=1.5 short)   1d     118   -0.036   -0.039   -0.050 -1.11 -0.009 -0.060    56            12
+                                       baseline: always long   1d     715    0.000   -0.003   -0.014  0.03  0.007 -0.006   351            52
+V1 variance risk premium (DVOL - RV7) z>=1 long / <=-1 short   3d      73    0.150    0.147    0.136  1.39  0.105  0.202    39            92
+    V2 SABR skew contrarian (rho z<=-1.5 long / >=1.5 short)   3d      62   -0.073   -0.076   -0.087 -1.17 -0.049 -0.099    32            15
+                                       baseline: always long   3d     244    0.002   -0.001   -0.012  0.06  0.018 -0.012   120            35
+V3 vol forecast, year-2 out-of-sample R^2 with DVOL only: 0.184
+V3 vol forecast, year-2 out-of-sample R^2 with DVOL + today's RV: 0.388
+V3 vol forecast, year-2 out-of-sample R^2 with DVOL + today's RV + SABR nu + rho: 0.404

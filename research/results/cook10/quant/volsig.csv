@@ -1,0 +1,7 @@
+test,hold,trades,R@0.00%,R@0.02%,R@0.09%,t,y1,y2,n_y1,beats_random
+V1 variance risk premium (DVOL - RV7) z>=1 long / <=-1 short,1d,163,0.047,0.044,0.033,1.55,0.023,0.073,86,95
+V2 SABR skew contrarian (rho z<=-1.5 long / >=1.5 short),1d,118,-0.036,-0.039,-0.05,-1.11,-0.009,-0.06,56,12
+   baseline: always long,1d,715,0.0,-0.003,-0.014,0.03,0.007,-0.006,351,52
+V1 variance risk premium (DVOL - RV7) z>=1 long / <=-1 short,3d,73,0.15,0.147,0.136,1.39,0.105,0.202,39,92
+V2 SABR skew contrarian (rho z<=-1.5 long / >=1.5 short),3d,62,-0.073,-0.076,-0.087,-1.17,-0.049,-0.099,32,15
+   baseline: always long,3d,244,0.002,-0.001,-0.012,0.06,0.018,-0.012,120,35
