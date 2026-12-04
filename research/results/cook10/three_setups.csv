@@ -1,0 +1,25 @@
+setup,market,trades,per_yr,win,avgR,t,worst_streak,avg_risk_pts,net_NQ,net_MNQ,net_ES,net_MES
+"T1 NY ORB 15m + retest, 2R, flat 11:00",NQ,1087,138,39,-0.019,-0.52,15,32.0,-0.034,-0.045,,
+"T1 NY ORB 15m + retest, 2.5R, flat 11:00",NQ,1087,138,38,-0.013,-0.34,15,32.0,-0.028,-0.039,,
+"T1 NY ORB 15m + retest, 2R, flat 16:00",NQ,1087,138,34,0.001,0.03,21,32.0,-0.015,-0.025,,
+"T1 NY ORB 15m + retest, 2R, flat 11:00",SPX,1064,135,38,-0.042,-1.05,12,5.6,,,-0.094,-0.115
+"T1 NY ORB 15m + retest, 2.5R, flat 11:00",SPX,1064,135,36,-0.042,-0.99,12,5.6,,,-0.095,-0.116
+"T1 NY ORB 15m + retest, 2R, flat 16:00",SPX,1064,135,31,-0.073,-1.71,16,5.6,,,-0.131,-0.153
+"T2 post-news 15m breakout (08:30 shock), 3R",XAU,261,33,31,-0.072,-0.8,9,,,,,
+"T2 post-news 15m breakout (FOMC-like shock), 3R",XAU,55,7,47,0.138,0.74,6,,,,,
+"T2 post-news 15m breakout (08:30 shock), 3R",NQ,364,46,23,-0.215,-2.57,17,,,,,
+"T2 post-news 15m breakout (FOMC-like shock), 3R",NQ,36,5,19,-0.388,-1.54,12,,,,,
+"T2 post-news 15m breakout (08:30 shock), 3R",USDJPY,354,45,34,-0.076,-1.04,17,,,,,
+"T2 post-news 15m breakout (FOMC-like shock), 3R",USDJPY,62,8,34,-0.071,-0.43,10,,,,,
+"T3 trend-filtered NR7, 2.5R",NQ,45,6,38,0.261,1.03,8,,,,,
+"T3 trend-filtered NR7, 3R",NQ,45,6,31,0.18,0.65,12,,,,,
+"T3 trend-filtered NR7, trail 2-day after +1.5R",NQ,43,5,33,0.096,0.34,8,,,,,
+"T3 trend-filtered NR7, 2.5R",XAU,47,6,30,0.006,0.03,6,,,,,
+"T3 trend-filtered NR7, 3R",XAU,46,6,28,0.047,0.18,6,,,,,
+"T3 trend-filtered NR7, trail 2-day after +1.5R",XAU,46,6,30,0.317,0.77,6,,,,,
+"T3 trend-filtered NR7, 2.5R",USDJPY,48,6,31,0.047,0.2,7,,,,,
+"T3 trend-filtered NR7, 3R",USDJPY,47,6,32,0.226,0.83,6,,,,,
+"T3 trend-filtered NR7, trail 2-day after +1.5R",USDJPY,44,6,34,0.417,1.21,6,,,,,
+"T3 trend-filtered NR7, 2.5R",SPX,38,5,47,0.577,2.03,5,,,,,
+"T3 trend-filtered NR7, 3R",SPX,38,5,34,0.275,0.89,7,,,,,
+"T3 trend-filtered NR7, trail 2-day after +1.5R",SPX,36,5,44,0.276,0.92,5,,,,,
