@@ -1,0 +1,2 @@
+NOTE: HistData GRXEUR ('DAX') has a level break on 2020-06-15 (one-minute jump of +74%; later prices ~3,000-4,000, not DAX levels).
+All DAX rows in high_winrate.csv and expand_markets.csv are unreliable.
