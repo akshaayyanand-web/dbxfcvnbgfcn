@@ -1,0 +1,44 @@
+THE5ERS HIGH STAKES - LOW-RISK 27-EA PACK (all 27 strategies + Account Equity Guard), Dec 2026
+==============================================================================================
+All 27 strategies from the 27-EA pack (the 21 originals incl. both Open Fades + the 6 add-ons), same rules, same guards.
+RISK: every EA has InpRiskMultiplier = 0.25 (0.25 x the old presets). DO NOT RAISE IT.
+
+Why 0.25 (backtest 2020-2026, The5ers rules; research/results/cook10/combine27.csv):
+  Your live loss of $1,000 in ~2-3 weeks happened in only 0.5% of backtest windows -> the live edge is clearly smaller than the backtest.
+  The 6 add-ons add ~29% more risk on top of the 21, so 0.25 on 27 EAs ~ 0.32 on the 21 EAs:
+                                 edge = backtest      edge = half the backtest      edge = zero
+  max drawdown                   about -4.5%          about -7.6%                    well past -10% over time (would fail)
+  return per year                ~33%                 ~16%                           0
+  pass High Stakes (8% + 5%)     ~100%, ~7 months     ~73%, ~10 months               mostly fail eventually
+  (Add-on figures are estimated from their preset risks: their daily results were not available for this run.)
+  -> Under 10% drawdown as long as the live edge is at least about half the backtest. NOT proven yet: demo first.
+  -> A slow pass (months). That is the price of keeping drawdown under 10%.
+
+Add-on reminders (from the anti-cheat tests): BTC_Dip_1h and Gold_Dip_4h passed every test. NQ_Dip_1h did not beat random long entries;
+NQ_Opening_Range_30 dies at double costs; Noise_Band_NQ_1m and BTC_Jump_15m need tight spreads. The Open Fades have a thin edge.
+They are all included because you asked for all 27 - the demo will show which ones hurt.
+
+!! MINIMUM-LOT WARNING ($10K account) !!
+  At 0.25x most trades risk only $4-$15. One minimum gold lot (0.01 lot = 1 oz) with a 1-2 ATR stop already risks ~$15-$80, so most
+  GOLD EAs will SKIP their trades on $10K (the EA never rounds a lot size up), and some BTC/SOL/XRP trades too.
+  -> Best: a $25K-$50K account (same %, bigger $ -> the lots fit), or accept that gold is mostly inactive on $10K.
+  -> On the demo, check the Experts tab for "skip" messages.
+
+STEP 1 - DEMO FIRST (4 weeks, free) at the account size you will buy (set InpAccountSize in every EA if it is not 10000).
+  Then send me the history (History tab -> right-click -> Report -> HTML); I compare every trade with the backtest.
+  Buy a challenge only if the demo is at least half as good as the backtest.
+STEP 2 - Same settings in both phases and when funded. Never raise the multiplier after a loss.
+
+CHARTS (one EA per chart, Algo Trading on):
+  BTC_Dip_v3             BTCUSD H2       BTC_Dip_1h            BTCUSD H1       BTC_Weekend_Gap       BTCUSD H1
+  BTC_Revert_5m          BTCUSD M5       BTC_Jump_15m          BTCUSD M15      XRP_Revert_5m         XRPUSD M5
+  SOL_Dip_1h             SOLUSD H1       SOL_Revert_5m         SOLUSD M5       Gold_Dip              XAUUSD H1
+  Gold_Dip_4h            XAUUSD H4       Gold_Asia_Breakout    XAUUSD H1       Gold_Intraday_Momentum XAUUSD H1
+  Gold_VWAP_Pullback_5m  XAUUSD M5       NQ_Dip_2h             US100 H2        NQ_Dip_1h             US100 H1
+  NQ_Opening_Range       US100 M5        NQ_Opening_Range_30   US100 M5        NQ_Breakout_15m       US100 M15
+  NQ_Open_Fade_1m        US100 M1        Noise_Band_NQ_1m      US100 M1        SPX_Dip_1h            US500 H1
+  SPX_Breakout_5m        US500 M5        Open_Fade_1m          US500 M1        DAX_Opening_Range     GER40 M15
+  DAX_Premarket_15m      GER40 M15       Nikkei_Breakout_5m    JP225 M5        Oil_Dip_1h            USOIL/WTI H1
+  Account_Equity_Guard   any one chart (daily -4% stop and 9.5% max-loss stop for the whole account)
+  Add USDJPY to Market Watch (the Nikkei EA needs it for sizing).
+Built-in protections unchanged: daily stop -4%, max-loss stop 9.5%, room cap, max 6 open positions, 90 s stagger, news block, request budget.
