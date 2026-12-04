@@ -1,0 +1,40 @@
+THE5ERS HIGH STAKES - LOW-RISK COMBINED PACK (21 EAs + Account Equity Guard), Dec 2026
+=====================================================================================
+What changed from the pack that failed live:
+  - Removed: Open_Fade_1m and NQ_Open_Fade_1m (thin edge; lost $400 in 3 live days), and the 4 add-ons that failed an anti-cheat test
+    (NQ_Dip_1h, NQ_Opening_Range_30, Noise_Band_NQ_1m, BTC_Jump_15m).
+  - Kept: the other 19 original EAs + the 2 add-ons that passed every anti-cheat test (BTC_Dip_1h, Gold_Dip_4h).
+  - RISK: every EA has InpRiskMultiplier = 0.3 (0.3 x the old presets). DO NOT RAISE IT.
+
+Why 0.3 (backtest 2020-2026, The5ers rules, research/results/cook10/combine2.csv):
+  Your live loss of $1,000 in ~2-3 weeks happened in only 0.5% of backtest windows, so the live edge is clearly smaller than the backtest.
+                                 edge = backtest      edge = half the backtest      edge = zero
+  max drawdown at 0.3x           -4.0%                -7.4%                          about -25% over 6 years (would fail)
+  return per year                ~29%                 ~15%                           0
+  pass High Stakes (8% + 5%)     100%, ~7 months      73% (0% fail), ~10 months      mostly fail eventually
+  -> Under 10% drawdown as long as the live edge is at least about half the backtest. That is NOT proven: test on demo first.
+  -> This is a slow pass (months), not a 30-day pass. That is the price of keeping drawdown under 10%.
+
+!! MINIMUM-LOT WARNING ($10K account) !!
+  At 0.3x many trades risk only $5-$15. A gold stop of 1-2 ATR on one minimum lot (0.01 lot = 1 oz) already risks ~$15-$80, so
+  Gold_Dip, Gold_Dip_4h, Gold_Asia_Breakout and Gold_Intraday_Momentum will SKIP most trades on $10K (the EA skips any trade whose
+  minimum lot would risk more than allowed - it never rounds up). Some BTC/SOL trades may skip too.
+  -> Best: run this pack on a $25K-$50K account (same %, bigger $ -> the lots fit), or accept that gold is mostly inactive on $10K.
+  -> On the demo, check the Experts tab for "skip" messages to see which EAs are blocked.
+
+STEP 1 - DEMO FIRST (4 weeks, free): run the whole pack on a The5ers/MT5 demo of the size you will buy. Then send me the trade
+  history (History tab -> right-click -> Report -> HTML). I will compare every trade with the backtest. Buy a challenge only if the
+  demo is at least half as good as the backtest.
+STEP 2 - Same settings in both phases and on the funded account. Never raise the multiplier after a loss.
+
+CHARTS (one EA per chart; Algo Trading on; account size input already 10000 - change InpAccountSize if your account is bigger):
+  BTC_Dip_v3            BTCUSD H2          BTC_Dip_1h           BTCUSD H1         BTC_Weekend_Gap      BTCUSD H1
+  BTC_Revert_5m         BTCUSD M5          XRP_Revert_5m        XRPUSD M5         SOL_Dip_1h           SOLUSD H1
+  SOL_Revert_5m         SOLUSD M5          Gold_Dip             XAUUSD H1         Gold_Dip_4h          XAUUSD H4
+  Gold_Asia_Breakout    XAUUSD H1          Gold_Intraday_Momentum XAUUSD H1       Gold_VWAP_Pullback_5m XAUUSD M5
+  NQ_Dip_2h             US100 H2           NQ_Opening_Range     US100 M5          NQ_Breakout_15m      US100 M15
+  SPX_Dip_1h            US500 H1           SPX_Breakout_5m      US500 M5          DAX_Opening_Range    GER40 M15
+  DAX_Premarket_15m     GER40 M15          Nikkei_Breakout_5m   JP225 M5          Oil_Dip_1h           USOIL/WTI H1
+  Account_Equity_Guard  any one chart (keeps the daily -4% stop and the 9.5% max-loss stop for the whole account)
+  Add USDJPY to Market Watch (the Nikkei EA needs it for sizing).
+Built-in protections unchanged: daily stop -4%, max-loss stop 9.5%, room cap, max 6 open positions, 90 s stagger, news block, request budget.
