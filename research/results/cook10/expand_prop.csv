@@ -1,0 +1,13 @@
+book,R_per_yr,maxDD_R,risk_pct,pass_pct,fail_pct,unfinished_1yr,median_days
+NQ + gold only (the original book),13.0,-48.3,0.25,18,4,78,447.5
+NQ + gold only (the original book),13.0,-48.3,0.35,37,10,53,315.5
+NQ + gold only (the original book),13.0,-48.3,0.5,58,29,13,267.0
+NQ + gold only (the original book),13.0,-48.3,0.75,56,41,2,122.0
+"ALL 11 markets, both systems (no picking)",20.4,-89.7,0.25,62,27,11,276.5
+"ALL 11 markets, both systems (no picking)",20.4,-89.7,0.35,54,46,1,150.0
+"ALL 11 markets, both systems (no picking)",20.4,-89.7,0.5,36,64,0,55.0
+"ALL 11 markets, both systems (no picking)",20.4,-89.7,0.75,35,65,0,25.0
+the 9 NEW markets only (out-of-sample),7.4,-98.2,0.25,43,32,25,344.5
+the 9 NEW markets only (out-of-sample),7.4,-98.2,0.35,48,51,1,211.5
+the 9 NEW markets only (out-of-sample),7.4,-98.2,0.5,50,50,0,99.0
+the 9 NEW markets only (out-of-sample),7.4,-98.2,0.75,35,65,0,36.0
