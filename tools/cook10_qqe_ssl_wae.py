@@ -1,7 +1,7 @@
 """QQE MOD + SSL Hybrid + Waddah Attar Explosion (TradingView Pine strategy) - Python port and backtest on 5-minute BTC (and ETH).
 
 Port of the pasted Pine script, default inputs:
-  QQE MOD     RSI 6, smoothing 5, QQE factor 3, Bollinger on the QQE line (50, 0.35); second QQE line RSI 6 / smoothing 5, threshold 3.
+  QQE MOD     RSI 6, smoothing 6, QQE factor 3, Bollinger on the QQE line (50, 0.35); second QQE line RSI 6 / smoothing 5, threshold 3.
               qqeBuy  = (RsiMa2 - 50 > 3) and (RsiMa - 50 > upper) on this bar but not both on the previous bar.  qqeSell mirrored.
   SSL Hybrid  baseline HMA(close, 60); Keltner channel baseline +/- 0.2 x EMA(true range, 60).  sslBuy = close above the upper channel
               (and so above the baseline).  Exit line: SSL on HMA(high, 15) / HMA(low, 15).
@@ -14,7 +14,7 @@ Baseline: random entry bars at the same frequency, random side, same stop and ex
 
 Data: Binance BTCUSDT spot 5m klines 2021-01..2024-10 (data.binance.vision) + Binance BTCUSDT perp 1m bars (from aggTrades) resampled
 to 5m, 2024-11..2026-10; ETHUSDT perp 2024-11..2026-10 as a second market.
-Costs (round trip, % of price): 0.04% (the script's 0.02% per side), 0.09% (The5ers CFD estimate), 0.10% (Binance taker 0.05% x 2).
+Costs (round trip, % of price): 0.02% (the script: 0.01% per side), 0.04%, 0.09% (The5ers CFD estimate), 0.10% (Binance taker 0.05% x 2).
 
 Usage: python cook10_qqe_ssl_wae.py SCRATCH_DIR  -> research/results/cook10/qqe_ssl_wae*.csv
 """
@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "research", "results", "cook10")
-COSTS = {"0.04%": 0.0004, "0.09%": 0.0009, "0.10%": 0.0010}
+COSTS = {"0.02%": 0.0002, "0.04%": 0.0004, "0.09%": 0.0009, "0.10%": 0.0010}
 
 
 # ---------------------------------------------------------------- data
@@ -107,7 +107,7 @@ def qqe_line(close, rsi_len, sf, qqe):
 def indicators(df):
     c, h, l = df["c"], df["h"], df["l"]
     x = pd.DataFrame(index=df.index)
-    rsima, tl = qqe_line(c, 6, 5, 3.0)
+    rsima, tl = qqe_line(c, 6, 6, 3.0)          # script: RSI 6, smoothing 6, factor 3
     basis = (tl - 50).rolling(50).mean()
     dev = 0.35 * (tl - 50).rolling(50).std(ddof=0)
     up, lo = basis + dev, basis - dev
