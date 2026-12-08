@@ -1,0 +1,14 @@
+Asian sweep & reversal, ZERO costs (gross R per trade), 2019 - Nov 2026. Stop-first when stop and target share a 1-minute bar.
+   mkt tf  target     trades  gross  19-22   23-26  pos_years  by_year
+EURUSD 1m  range mid    2310  0.217  0.249   0.184   8/8  19:+0.25 20:+0.36 21:+0.17 22:+0.21 23:+0.06 24:+0.29 25:+0.13 26:+0.26
+EURUSD 1m  2R           2637  0.096  0.159   0.031   7/8
+EURUSD 5m  range mid    1932  0.132  0.128   0.136   7/8
+EURUSD 5m  2R           2482  0.068  0.091   0.044   7/8
+NQ     1m  range mid    1738  0.123  0.007   0.246   6/8  (2026 +0.61 carries it)
+NQ     5m  range mid    1282  0.010 -0.081   0.112   6/8
+GBPJPY 1m  range mid    2080  0.117  0.172   0.057   5/8
+GBPJPY 5m  range mid    1775  0.036  0.079  -0.012   6/8
+XAU    1m  range mid    2111  0.077  0.042   0.116   6/8
+XAU    5m  range mid    1819 -0.001  0.009  -0.012   4/8
+EMA pullback / RSI / Stochastic / break-retest gross (from scalp_setups4.csv): -0.09 .. +0.03R -> no edge even at zero cost.
+Cost sensitivity, EURUSD 1m: each 0.001% of round-trip cost ~ 0.077R; 0.2 pip round trip (~0.0018%) ~ 0.14R.
